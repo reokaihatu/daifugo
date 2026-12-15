@@ -1,0 +1,1004 @@
+<!DOCTYPE html>
+<html lang="ja"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#171a2e">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-64.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="掟大富豪">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<title>掟大富豪</title>
+<meta name="claude:search" content="掟(特殊ルール)がだんだん増えるトランプの大富豪。CPUと対戦し、反則を避けてライフを守り、決まったターン後にライフが多い人が勝つ。">
+<style>
+:root{--bg:#171a2e;--panel:#222641;--line:#3a3f63;--ink:#f1ede2;--sub:#a6a8c4;--shu:#d9482f;--kin:#e5b84b;--card:#fbf8f0;--black:#1b1b22;--red:#c8321f}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{background:var(--bg);color:var(--ink);font-family:"Hiragino Sans","Noto Sans JP",system-ui,sans-serif;font-size:15px;line-height:1.5}
+body{min-height:100dvh}
+#app{max-width:560px;margin:0 auto;padding:12px 12px 24px}
+h1{font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;font-size:34px;letter-spacing:.06em;text-align:center;margin:36px 0 4px}
+h1 b{color:var(--shu)}
+h2{font-size:14px;color:var(--sub);margin:16px 0 6px}
+.lead{text-align:center;color:var(--sub);margin-bottom:24px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:14px;margin-bottom:12px}
+button,input,select{font:inherit;color:var(--ink);border-radius:9px;border:1px solid var(--line);background:#2d3253;padding:10px 14px}
+input,select{background:#12152a;width:100%}
+button{cursor:pointer;touch-action:manipulation}
+button:disabled{opacity:.38;cursor:default}
+button.main{background:var(--shu);border-color:var(--shu);font-weight:700}
+button.wide{width:100%;margin-top:8px}
+button.small{padding:5px 10px;font-size:13px}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1}
+.code{font-size:40px;font-weight:800;letter-spacing:.25em;text-align:center;color:var(--kin)}
+label.set{display:grid;grid-template-columns:9em 1fr;align-items:center;gap:8px;margin:7px 0}
+.top{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:13px;color:var(--sub)}
+.top b{color:var(--ink);font-size:16px}
+.players{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.pl{background:var(--panel);border:2px solid transparent;border-radius:10px;padding:5px 7px;font-size:12px;min-width:0}
+.pl.turn{border-color:var(--kin)}
+.pl.out{opacity:.4}
+.pl .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:700;font-size:13px}
+.life{color:var(--shu);letter-spacing:-1px}
+.life i{color:#4a4f73;font-style:normal}
+.rules{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px;max-height:56px;overflow:auto}
+.flash{position:fixed;left:0;right:0;top:30%;text-align:center;z-index:30;pointer-events:none;padding:14px 0 18px;
+  background:linear-gradient(90deg,transparent,rgba(8,9,22,.92) 14%,rgba(8,9,22,.92) 86%,transparent);
+  border-top:3px solid var(--kin);border-bottom:3px solid var(--kin);
+  font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;font-weight:900;font-size:76px;letter-spacing:.1em;line-height:1.2;color:var(--kin);
+  text-shadow:0 3px 0 #6b4a0e,0 0 16px rgba(229,184,75,.55);animation:flash 1.5s ease-out forwards}
+@keyframes flash{0%{opacity:0;transform:scale(1.6)}14%{opacity:1;transform:scale(1)}70%{opacity:1}100%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.flash{animation:flashfade 1.5s forwards}@keyframes flashfade{0%,70%{opacity:1}100%{opacity:0}}}
+.startbar{position:sticky;bottom:0;background:var(--bg);padding:2px 0 10px;z-index:2}
+.basics{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.basics button.on{border-color:var(--shu);background:#4a2330;font-weight:700}
+.offer{display:block;width:100%;text-align:left;margin-top:8px;font-size:13px;border:2px solid var(--line)}
+.offer b{font-size:17px;color:#ffb9aa;margin-right:8px}.offer .tag{font-size:11px;color:var(--sub)}
+.offer.on{border-color:var(--kin);background:#3a3420}
+.ranks{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;flex:1}.act .ranks button{padding:8px 0}
+.fuda{border:2px solid var(--shu);color:#ffb9aa;border-radius:5px;padding:1px 7px;font-size:12px;font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;font-weight:700;background:transparent}
+.table{background:#101327;border:1px solid var(--line);border-radius:14px;padding:12px;min-height:176px;text-align:center;position:relative}
+.state{font-size:12px;color:var(--kin);min-height:18px}
+.cards{display:flex;justify-content:center;flex-wrap:wrap;gap:5px;margin:6px 0}
+.cd{width:46px;height:66px;background:var(--card);color:var(--black);border-radius:7px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-weight:800;font-size:19px;line-height:1.1;border:2px solid #cfc8b5;flex:none;padding:0;user-select:none}
+.cd.r{color:var(--red)}
+.cd.jk{font-size:11px;background:#2b2140;color:var(--kin);border-color:var(--kin)}
+.cd.dim{opacity:.4}
+.cd.mini{width:30px;height:42px;font-size:12px}
+.cd.mini.jk{font-size:7px}
+.under{display:flex;justify-content:center;align-items:center;gap:4px;font-size:11px;color:var(--sub);flex-wrap:wrap}
+.doubt{background:transparent;border:2px solid var(--shu);color:#ff9e8b;font-weight:800;margin-top:6px}
+.doubt.armed{background:var(--shu);color:#fff}
+.log{font-size:12px;color:var(--sub);height:76px;overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;margin:6px 2px}
+.log .bad{color:#ff9e8b}.log .rule,.log .shield{color:var(--kin)}.log .round{color:var(--ink)}
+.msg{text-align:center;font-weight:700;min-height:24px;margin:4px 0}
+.hand{display:flex;flex-wrap:wrap;justify-content:center;gap:5px;padding-top:10px}
+.hand .cd{width:calc((100% - 30px)/7);max-width:54px;height:72px;cursor:pointer}
+.hand .cd.sel{transform:translateY(-9px);border-color:var(--shu);box-shadow:0 0 0 2px var(--shu)}
+.act{display:flex;gap:8px;margin-top:10px;position:sticky;bottom:0;background:var(--bg);padding:8px 0}
+.act button{flex:1;padding:13px 6px}
+.act .go{flex:2}
+.riichi.on{background:var(--kin);color:#1b1b22;border-color:var(--kin);font-weight:800}
+.overlay{position:fixed;inset:0;background:rgba(8,9,20,.82);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:18px;width:100%;max-width:460px;max-height:85dvh;overflow:auto}
+.decree{border:4px double var(--shu);border-radius:10px;padding:22px 16px;text-align:center;background:#1e1420}
+.decree .big{font-family:"Hiragino Mincho ProN","Noto Serif JP",serif;font-size:34px;font-weight:800;color:#ffb9aa;margin:8px 0}
+dt{font-weight:700;color:#ffb9aa;margin-top:10px}dd{font-size:13px}
+.rank{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:7px 0}
+.note{font-size:12px;color:var(--sub);margin-top:8px}
+.err{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--shu);padding:8px 14px;border-radius:9px;z-index:20;width:max-content;max-width:90vw}
+#app{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-bottom:calc(24px + env(safe-area-inset-bottom))}
+.act,.startbar{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
+</style></head><body>
+<main id="app"></main>
+<script src="peerjs.min.js"></script>
+<script>
+const SOLO_ONLY=false;
+const ICON_SRC='icons/apple-touch-icon.png';
+/* 掟大富豪 ゲーム進行 (DOMに依存しない) */
+const RANKS=['3','4','5','6','7','8','9','10','J','Q','K','A','2','JOKER'];
+const SUITS=['♠','♥','♦','♣'];
+const rankOf=c=>c>=52?13:c%13;
+const suitOf=c=>c>=52?-1:Math.floor(c/13);
+const cardName=c=>c>=52?'JOKER':SUITS[suitOf(c)]+RANKS[rankOf(c)];
+
+const RULES={
+  cut8:{n:'8切り',d:'8を出すと場が流れ、同じ人がもう一度出す。'},
+  miyako:{n:'都落ち',d:'前の戦で1位だった人は、ほかの誰かに先に上がられたら、その場で最下位になる。'},
+  swap:{n:'カード交換',d:'戦の始めに、下の順位の人は一番強い札を渡し、上の順位の人は好きな札を返す。大富豪と大貧民は2枚、4人以上なら富豪と貧民も1枚。'},
+  stairs:{n:'階段',d:'同じマークの連続した数字を3枚以上まとめて出せる(JOKERは代わりになる)。場が階段なら、同じ枚数の階段で返す。5・7・9・10・J・Qなどの数字の効果は出ないが、8切りと革命(4枚以上)は効く。'},
+  rev:{n:'革命',d:'4枚以上を同時に出すと、強さがずっと逆になる(次の革命で戻る)。JOKERは最強のまま。'},
+  back11:{n:'11バック',d:'Jを出すと、場が流れるまで強さが逆になる。'},
+  skip5:{n:'5スキップ',d:'5を出した枚数だけ、次の人を飛ばす。'},
+  give7:{n:'7渡し',d:'7を出した枚数だけ、次の人にカードを渡す。'},
+  rev9:{n:'9リバース',d:'9を出すと順番が逆回りになる。'},
+  drop10:{n:'10捨て',d:'10を出した枚数だけ、手札を捨てる。'},
+  spade3:{n:'スペ3返し',d:'JOKER1枚には♠3を出せる。出すと場が流れる。'},
+  lock:{n:'マーク縛り',d:'同じマークが2回続いたら、流れるまでそのマーク(とJOKER)しか出せない。',bad:1},
+  step:{n:'刻み禁止',d:'場の「ちょうど1段階強い」数字を出してはいけない。',bad:1},
+  face:{n:'親の絵札禁止',d:'場が空のとき、J・Q・Kから始めてはいけない。',bad:1},
+  four:{n:'4の単騎禁止',d:'4を1枚だけで出してはいけない。',bad:1},
+  heart:{n:'♥単騎禁止',d:'♥のカードを1枚だけで出してはいけない。',bad:1},
+  finish:{n:'反則上がり禁止',d:'JOKER・2・8を含む出し方で上がってはいけない。',bad:1},
+  riichi:{n:'リーチ宣言',d:'出して残り1枚になるときは「リーチ」を押してから出す。',bad:1},
+  amb:{n:'救急車',d:'9を2枚以上で出すと場が流れ、同じ人がもう一度出す。'},
+  triple:{n:'3枚流し',d:'3枚以上を同時に出すと場が流れ、同じ人がもう一度出す。'},
+  back6:{n:'6戻し',d:'6を出した枚数だけ、前の人にカードを渡す。'},
+  skipA:{n:'Aスキップ',d:'Aを出した枚数だけ、次の人を飛ばす。'},
+  bomb:{n:'Qボンバー',d:'Qを出したら数字を1つ指定する。全員がその数字の手札をすべて捨てる。'},
+  leadone:{n:'親の単騎禁止',d:'場が空のとき、1枚だけで始めてはいけない。',bad:1},
+  leadeven:{n:'親の偶数禁止',d:'場が空のとき、4・6・8・10から始めてはいけない。',bad:1},
+  black:{n:'親は黒札',d:'場が空のとき、♠か♣を1枚も含まない出し方で始めてはいけない。',bad:1},
+  color:{n:'同色返し禁止',d:'1枚出しで、場の札と同じ色(赤・黒)を重ねてはいけない。JOKERは除く。',bad:1},
+  jump:{n:'大跳び禁止',d:'場より4段階以上強い数字を出してはいけない。JOKERは除く。',bad:1},
+  two:{n:'2の単騎禁止',d:'2を1枚だけで出してはいけない。',bad:1},
+  joker:{n:'JOKER単騎禁止',d:'JOKERを1枚だけで出してはいけない。',bad:1},
+  facemulti:{n:'絵札は1枚ずつ',d:'J・Q・Kを2枚以上まとめて出してはいけない。',bad:1},
+};
+
+/* 最初から入れるかを部屋で選べる、よく知られた掟 */
+const COMMON=['cut8','miyako','swap','stairs','rev','back11','lock','spade3','skip5','give7','rev9','drop10','bomb','amb','finish'];
+const DEFAULT_CFG={mode:'accuse',life:5,end:'r5',hideRules:false,basic:['cut8','miyako','swap','stairs']};
+const OFFER=3,PICKERS=4,ROUND_CAP=400;
+const endRounds=g=>g.cfg.end[0]==='r'?+g.cfg.end.slice(1):0;
+const endTurns=g=>g.cfg.end[0]==='t'?+g.cfg.end.slice(1):0;
+const SHIELD_MAX=2;
+
+function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+
+function newGame(names,cfg,rng=Math.random){
+  const merged=Object.assign({},DEFAULT_CFG,cfg),basic=COMMON.filter(id=>merged.basic.includes(id));
+  const g={cfg:merged,
+    players:names.map(p=>({name:p.name,cpu:!!p.cpu,life:0,shield:0,points:0,catches:0,outAt:0,hand:[],out:false})),
+    turn:0,turnCount:0,round:0,rules:basic,pool:shuffle(Object.keys(RULES).filter(id=>!basic.includes(id)),rng),champ:null,
+    field:null,rev:false,back:false,lock:null,dir:1,passes:0,order:[],fouls:[],
+    pending:null,accusable:null,last:null,waitClose:false,over:null,log:[],seq:0,shieldGiven:false,
+    draft:null,fx:null,swap:null,swapInfo:{},added:null,stall:0,amnesty:false,roundTurns:0};
+  g.players.forEach(p=>p.life=g.cfg.life);
+  startRound(g,Math.floor(rng()*g.players.length),rng);
+  return g;
+}
+function log(g,text,kind){g.log.push({i:++g.seq,t:text,k:kind||''});if(g.log.length>40)g.log.shift();}
+/* 戦の合間の掟選び。その戦の上位4人までに3つずつ配る(一度に増えるのは最大4つ)(足りないときは人の間で重なる) */
+function startDraft(g,leader,ranking,rng){
+  const offers={};let deck=[];
+  ranking.slice(0,PICKERS).forEach(s=>{
+    const mine=[],want=Math.min(OFFER,g.pool.length);
+    while(mine.length<want){
+      if(!deck.length)deck=shuffle(g.pool.slice(),rng);
+      const id=deck.pop();
+      if(!mine.includes(id))mine.push(id);
+    }
+    offers[s]=mine;
+  });
+  g.draft={offers,picks:{},leader,ranking};g.accusable=null;g.pending=null;
+  log(g,'掟選び:'+(ranking.length>PICKERS?'上位'+PICKERS+'人が':'ひとり')+'1つ選ぶ','rule');
+}
+function pick(g,seat,id,rng=Math.random){
+  const d=g.draft;
+  if(g.over||!d||!d.offers[seat]||d.picks[seat])return {error:'今は選べません'};
+  if(!d.offers[seat].includes(id))return {error:'配られた中から選んでください'};
+  d.picks[seat]=id;
+  if(Object.keys(d.offers).every(s=>d.picks[s])){
+    const added=[];
+    for(const s of Object.keys(d.offers)){
+      const r=d.picks[s],same=added.find(a=>a.id===r);
+      if(same)same.by.push(g.players[s].name);else added.push({id:r,by:[g.players[s].name]});
+    }
+    added.forEach(a=>{g.rules.push(a.id);g.pool.splice(g.pool.indexOf(a.id),1);log(g,'掟が追加された:'+RULES[a.id].n,'rule');});
+    g.added={seq:++g.seq,list:added};g.draft=null;
+    startRound(g,d.leader,rng,d.ranking);
+  }
+  return {ok:true};
+}
+const has=(g,id)=>g.rules.includes(id);
+const isActive=(g,s)=>!g.players[s].out&&g.players[s].hand.length>0&&!g.order.includes(s)&&!g.fouls.includes(s);
+const activeSeats=g=>g.players.map((_,s)=>s).filter(s=>isActive(g,s));
+function nextSeat(g,from,steps=1){
+  const n=g.players.length;let s=from;
+  if(!activeSeats(g).length)return from;
+  while(steps>0){s=(s+g.dir+n)%n;if(isActive(g,s))steps--;}
+  return s;
+}
+function prevSeat(g,from){g.dir=-g.dir;const s=nextSeat(g,from);g.dir=-g.dir;return s;}
+function startRound(g,leader,rng=Math.random,ranking=null){
+  g.round++;
+  const alive=g.players.map((_,s)=>s).filter(s=>!g.players[s].out);
+  const deck=shuffle([...Array(54).keys()],rng);
+  g.players.forEach(p=>p.hand=[]);
+  deck.forEach((c,i)=>g.players[alive[i%alive.length]].hand.push(c));
+  Object.assign(g,{field:null,rev:false,back:false,lock:null,dir:1,passes:0,order:[],fouls:[],fallen:null,pending:null,accusable:null,last:null,waitClose:false,shieldGiven:false,stall:0,amnesty:false,roundTurns:0});
+  g.turn=alive.includes(leader)?leader:alive[0];
+  log(g,'第'+g.round+'戦 スタート。親は'+g.players[g.turn].name,'round');
+  startSwap(g,ranking);
+}
+/* カード交換。下の順位の一番強い札は配った直後に移し、上の順位の人は返す札を選ぶ */
+function startSwap(g,ranking){
+  g.swap=null;g.swapInfo={};
+  if(!has(g,'swap')||!ranking)return;
+  const r=ranking.filter(s=>!g.players[s].out),n=r.length;
+  if(n<2)return;
+  const pairs=[[r[0],r[n-1],2]];
+  if(n>=4)pairs.push([r[1],r[n-2],1]);
+  const power=c=>c>=52?100:rankOf(c);
+  const tasks=pairs.map(([high,low,k])=>{
+    const best=g.players[low].hand.slice().sort((a,b)=>power(b)-power(a)).slice(0,k);
+    g.players[low].hand=g.players[low].hand.filter(c=>!best.includes(c));
+    g.players[high].hand.push(...best);
+    g.swapInfo[low]={gave:best,got:[]};g.swapInfo[high]={gave:[],got:best};
+    return {from:high,to:low,n:k,done:false};
+  });
+  g.swap={tasks};log(g,'カード交換','rule');
+}
+function giveBack(g,seat,cards){
+  const t=g.swap&&g.swap.tasks.find(x=>x.from===seat&&!x.done);
+  if(g.over||!t)return {error:'今は交換できません'};
+  const p=g.players[seat];
+  if(!Array.isArray(cards)||cards.length!==t.n||new Set(cards).size!==cards.length||!cards.every(c=>p.hand.includes(c)))
+    return {error:t.n+'枚選んでください'};
+  p.hand=p.hand.filter(c=>!cards.includes(c));g.players[t.to].hand.push(...cards);
+  g.swapInfo[seat].gave=cards.slice();g.swapInfo[t.to].got=cards.slice();t.done=true;
+  if(g.swap.tasks.every(x=>x.done))g.swap=null;
+  return {ok:true};
+}
+
+function setRank(cards){
+  const nj=cards.filter(c=>c<52).map(rankOf);
+  if(!nj.length)return 13;
+  return nj.every(r=>r===nj[0])?nj[0]:-1;
+}
+/* 出せる形を調べる。set=同じ数字、seq=階段(rankは一番下の数字。JOKERは強くなる側に置く) */
+function shapeOf(cards,field,stairs,rev){
+  const sr=setRank(cards),set=sr>=0?{type:'set',rank:sr}:null;
+  let seq=null;
+  const len=cards.length,nj=cards.filter(c=>c<52);
+  if(stairs&&len>=3&&nj.length&&nj.every(c=>suitOf(c)===suitOf(nj[0]))){
+    const rs=nj.map(rankOf);
+    if(new Set(rs).size===rs.length){
+      const lo=Math.max(0,Math.max(...rs)-len+1),hi=Math.min(Math.min(...rs),13-len);
+      if(lo<=hi)seq={type:'seq',rank:rev?lo:hi};
+    }
+  }
+  if(field)return field.type==='seq'?seq:set;
+  return set||seq;
+}
+const reversed=g=>g.rev!==g.back;
+/* 強さの順に反する札は出せない。革命・11バックがかかっている間だけは出せて、反していれば反則 */
+function orderBlocked(cards,rank,field,rev,back,spade3){
+  if(!field||rev||back)return false;
+  if(spade3&&field.cards.length===1&&field.rank===13&&cards.length===1&&cards[0]===0)return false;
+  const power=r=>r===13?100:r;
+  return !(power(rank)>power(field.rank));
+}
+const shapeIn=(g,cards)=>shapeOf(cards,g.field,has(g,'stairs'),reversed(g));
+const strength=(g,r)=>r===13?100:(reversed(g)?-r:r);
+
+/* 出せる形かどうか (同じ数字・枚数一致)。掟の違反はここでは見ない */
+function shapeError(g,seat,cards){
+  const h=g.players[seat].hand;
+  if(!Array.isArray(cards)||!cards.length)return 'カードを選んでください';
+  if(new Set(cards).size!==cards.length||!cards.every(c=>h.includes(c)))return '手札にないカードです';
+  if(g.field&&cards.length!==g.field.cards.length)return '場と同じ'+g.field.cards.length+'枚で出してください';
+  const sh=shapeIn(g,cards);
+  if(sh&&orderBlocked(cards,sh.rank,g.field,g.rev,g.back,has(g,'spade3')))return '場より強い数字を出してください';
+  if(!sh)return g.field&&g.field.type==='seq'?'場は階段です。同じマークの連番で出してください':has(g,'stairs')&&!g.field?'同じ数字か、同じマークの連番で出してください':'同じ数字だけをまとめて出せます';
+  return null;
+}
+function violations(g,seat,cards,riichi){
+  const out=[],f=g.field,hand=g.players[seat].hand,sh=shapeIn(g,cards);
+  if(!sh)return out;
+  const r=sh.rank,seq=sh.type==='seq',face=x=>x>=8&&x<=10;
+  if(g.amnesty&&!f)return out;
+  const one=cards.length===1,red=c=>suitOf(c)===1||suitOf(c)===2,ng=id=>out.push(RULES[id].n),on=id=>has(g,id);
+  if(!f){
+    if(on('leadone')&&one)ng('leadone');
+    if(on('leadeven')&&[1,3,5,7].includes(r))ng('leadeven');
+    if(on('black')&&!cards.some(c=>c<52&&!red(c)))ng('black');
+  }else{
+    if(on('color')&&one&&f.cards.length===1&&cards[0]<52&&f.cards[0]<52&&red(cards[0])===red(f.cards[0]))ng('color');
+    if(on('jump')&&r!==13&&f.rank!==13&&strength(g,r)-strength(g,f.rank)>=4)ng('jump');
+  }
+  if(on('two')&&one&&r===12)ng('two');
+  if(on('joker')&&one&&r===13)ng('joker');
+  if(on('facemulti')&&!one&&(seq?cards.map((_,i)=>r+i).filter(face).length>=2:face(r)))ng('facemulti');
+  const s3=has(g,'spade3')&&f&&f.cards.length===1&&f.rank===13&&cards.length===1&&cards[0]===0;
+  if(f&&!s3){
+    if(!(strength(g,r)>strength(g,f.rank)))out.push('場より強くない');
+    if(has(g,'step')&&r!==13&&f.rank!==13&&strength(g,r)-strength(g,f.rank)===1)out.push(RULES.step.n);
+  }
+  if(g.lock&&!s3&&!cards.every(c=>c>=52||g.lock.includes(suitOf(c))))out.push(RULES.lock.n);
+  if(!f&&has(g,'face')&&r>=8&&r<=10)out.push(RULES.face.n);
+  if(has(g,'four')&&cards.length===1&&r===1)out.push(RULES.four.n);
+  if(has(g,'heart')&&cards.length===1&&suitOf(cards[0])===1)out.push(RULES.heart.n);
+  if(has(g,'finish')&&cards.length===hand.length&&cards.some(c=>c>=52||rankOf(c)===12||rankOf(c)===5))out.push(RULES.finish.n);
+  if(has(g,'riichi')&&hand.length-cards.length===1&&!riichi)out.push(RULES.riichi.n);
+  return out;
+}
+
+function penalize(g,seat){
+  const p=g.players[seat];
+  if(p.shield>0){p.shield--;log(g,p.name+'は免罪符でライフを守った','shield');return;}
+  p.life--;log(g,p.name+'のライフが1減った(残り'+p.life+')','bad');
+  if(p.life<=0){p.out=true;p.outAt=++g.seq;p.hand=[];log(g,p.name+'は脱落','bad');if(g.pending&&g.pending.seat===seat)g.pending=null;}
+}
+function grantShield(g){
+  const w=g.order[0];
+  if(w===undefined||g.shieldGiven||(g.accusable&&!g.accusable.snap.order.includes(w)))return;
+  g.shieldGiven=true;const p=g.players[w];
+  if(p.out)return;
+  if(p.shield<SHIELD_MAX){p.shield++;log(g,p.name+'が1位!免罪符を手に入れた','shield');}
+  else log(g,p.name+'が1位!(免罪符は'+SHIELD_MAX+'枚まで)','shield');
+}
+function clearField(g){g.field=null;g.back=false;g.lock=null;g.passes=0;}
+function finishIfEmpty(g,seat){
+  const p=g.players[seat];
+  if(!p.out&&!p.hand.length&&!g.order.includes(seat)&&!g.fouls.includes(seat)){
+    g.order.push(seat);log(g,p.name+'が'+g.order.length+'抜け','round');
+    const c=g.champ;
+    if(has(g,'miyako')&&g.order.length===1&&c!==null&&c!==seat&&!g.players[c].out&&!g.fouls.includes(c)){
+      g.players[c].hand=[];g.fouls.unshift(c);g.fallen=c;   /* 先頭に入れると最下位になる */
+      log(g,g.players[c].name+'は都落ちで最下位','bad');
+    }
+  }
+}
+function endMove(g,seat,cut,skip){
+  if(cut){clearField(g);g.turn=isActive(g,seat)?seat:nextSeat(g,seat);return;}
+  g.turn=nextSeat(g,seat,1+(skip||0));
+  if(g.field&&g.turn===g.field.by)clearField(g);
+}
+function doPassFlow(g,seat){
+  if(g.field){
+    g.passes++;
+    const owner=g.field.by,need=activeSeats(g).filter(s=>s!==owner).length;
+    if(g.passes>=need){clearField(g);g.turn=isActive(g,owner)?owner:nextSeat(g,owner);return;}
+  }
+  else if(++g.stall>=activeSeats(g).length&&!g.amnesty){g.amnesty=true;log(g,'誰も出せないので、次の親は掟を無視できる','rule');}
+  g.turn=nextSeat(g,seat);
+  if(g.field&&g.turn===g.field.by)clearField(g);
+}
+
+/* 手番や指摘のあとの後始末。掟の追加・戦の終了・ゲーム終了 */
+function settle(g,rng=Math.random){
+  if(g.over)return;
+  grantShield(g);
+  const alive=g.players.filter(p=>!p.out).length;
+  if(g.draft)return;
+  g.waitClose=false;   /* 指摘で手札が戻った場合に待ち状態を残さない */
+  const timeUp=endTurns(g)>0&&g.turnCount>=endTurns(g);
+  const roundDone=(activeSeats(g).length<=1&&!g.pending)||g.roundTurns>=ROUND_CAP;
+  if(alive<=1||timeUp||roundDone){
+    if(g.accusable){g.waitClose=true;return;}
+    g.waitClose=false;
+    let ranking=null;
+    if(roundDone){   /* 順位点は「人数 − 順位」 */
+      const rest=activeSeats(g).sort((a,b)=>g.players[a].hand.length-g.players[b].hand.length);
+      ranking=[...g.order,...rest,...g.fouls.slice().reverse()].filter(s=>!g.players[s].out);
+      ranking.forEach((s,i)=>g.players[s].points+=ranking.length-1-i);
+      log(g,'第'+g.round+'戦の結果:'+ranking.map((s,i)=>(i+1)+'位 '+g.players[s].name).join(' / '),'round');
+    }
+    if(alive<=1||timeUp||(endRounds(g)&&g.round>=endRounds(g))){finishGame(g);return;}
+    g.champ=g.order.length?g.order[0]:null;
+    const leader=ranking[ranking.length-1];
+    if(g.pool.length)startDraft(g,leader,ranking,rng);else startRound(g,leader,rng,ranking);
+    return;
+  }
+  if(!g.pending&&!isActive(g,g.turn))g.turn=nextSeat(g,g.turn);
+}
+function finishGame(g){
+  g.accusable=null;g.waitClose=false;g.pending=null;
+  grantShield(g);
+  /* ライフ → 免罪符 → 通算順位点 → 指摘を成功させた回数。脱落した人は、長く残った人が上 */
+  const key=p=>[p.out?0:1,p.out?p.outAt:p.life,p.shield,p.points,p.catches];
+  const cmp=(a,b)=>{const x=key(g.players[a]),y=key(g.players[b]);for(let i=0;i<x.length;i++)if(x[i]!==y[i])return y[i]-x[i];return 0;};
+  const ranking=g.players.map((_,s)=>s).sort(cmp);
+  g.over={ranking,winners:ranking.filter(s=>cmp(s,ranking[0])===0)};
+  log(g,'ゲーム終了','round');
+}
+function closeWindow(g,rng=Math.random){g.accusable=null;settle(g,rng);}
+function countTurn(g){g.turnCount++;g.roundTurns++;}
+const snapshot=g=>JSON.parse(JSON.stringify({hands:g.players.map(p=>p.hand),field:g.field,passes:g.passes,last:g.last,stall:g.stall,amnesty:g.amnesty,rev:g.rev,back:g.back,lock:g.lock,dir:g.dir,order:g.order,fouls:g.fouls,fallen:g.fallen}));
+
+function play(g,seat,cards,riichi,rng=Math.random){
+  if(g.over||g.draft||g.swap||g.waitClose||g.pending||g.turn!==seat||!isActive(g,seat))return {error:'今は出せません'};
+  const err=shapeError(g,seat,cards);if(err)return {error:err};
+  const p=g.players[seat],bad=violations(g,seat,cards,riichi);
+  g.accusable=null;grantShield(g);          /* 次の札が出たので前の札は確定 */
+  const shout=!!riichi&&p.hand.length-cards.length===1;
+  const names=cards.map(cardName).join(' ');
+  if(g.cfg.mode==='auto'&&bad.length){
+    log(g,p.name+'が反則('+bad.join('・')+'):'+names,'bad');
+    if(cards.length===p.hand.length){p.hand=[];g.fouls.push(seat);log(g,p.name+'は反則上がりで最下位','bad');}
+    penalize(g,seat);
+    countTurn(g);
+    doPassFlow(g,seat);
+    settle(g,rng);return {ok:true,violated:bad};
+  }
+  const snap=snapshot(g),prev=g.field,{type,rank:r}=shapeIn(g,cards),isSet=type==='set';
+  if(!isSet){   /* 階段は数字順に並べて場に出す */
+    const rest=cards.slice();
+    cards=cards.map((_,i)=>{const k=rest.findIndex(c=>c<52&&rankOf(c)===r+i);return rest.splice(k>=0?k:rest.findIndex(c=>c>=52),1)[0];});
+  }
+  const wasReversed=reversed(g),wasLock=g.lock;
+  const s3=has(g,'spade3')&&prev&&prev.rank===13&&prev.cards.length===1&&cards.length===1&&cards[0]===0;
+  p.hand=p.hand.filter(c=>!cards.includes(c));
+  if(has(g,'lock')&&prev&&!g.lock&&cards.every(c=>c<52)&&prev.cards.every(c=>c<52)){
+    const sig=a=>a.map(suitOf).sort().join();
+    if(sig(cards)===sig(prev.cards)){g.lock=[...new Set(cards.map(suitOf))];log(g,'縛り発生:'+g.lock.map(s=>SUITS[s]).join(''),'rule');}
+  }
+  g.field={cards:cards.slice(),rank:r,type,by:seat};g.passes=0;g.stall=0;g.amnesty=false;
+  g.last={seat,cards:cards.slice(),riichi:shout,under:prev?prev.cards.slice():null,reversed:wasReversed,lock:wasLock};
+  log(g,p.name+':'+cards.map(cardName).join(' ')+(shout?' 「リーチ!」':''));
+  let cut=false,skip=0,pend=null;
+  if(has(g,'rev')&&cards.length>=4){g.rev=!g.rev;g.fx={seq:++g.seq,text:g.rev?'革命!':'革命返し!'};log(g,g.fx.text,'rule');}
+  if(has(g,'back11')&&isSet&&r===8)g.back=!g.back;
+  if(has(g,'rev9')&&isSet&&r===6)g.dir=-g.dir;
+  if(has(g,'skip5')&&isSet&&r===2)skip=cards.length;
+  if(has(g,'cut8')&&(isSet?r===5:r<=5&&5<r+cards.length))cut=true;
+  if(s3)cut=true;
+  if(has(g,'amb')&&isSet&&r===6&&cards.length>=2)cut=true;
+  if(has(g,'triple')&&cards.length>=3)cut=true;
+  if(has(g,'skipA')&&isSet&&r===11)skip=cards.length;
+  if(has(g,'back6')&&isSet&&r===3)pend='back';
+  if(has(g,'bomb')&&isSet&&r===9)pend='bomb';
+  if(has(g,'give7')&&isSet&&r===4)pend='give';
+  if(has(g,'drop10')&&isSet&&r===7)pend='drop';
+  countTurn(g);
+  g.accusable=g.cfg.mode==='accuse'?{id:++g.seq,seat,bad,snap,finished:!p.hand.length}:null;
+  finishIfEmpty(g,seat);
+  if(pend&&p.hand.length){
+    const to=pend==='back'?prevSeat(g,seat):nextSeat(g,seat);
+    if(to!==seat){
+      g.pending={seat,type:pend,n:pend==='bomb'?1:Math.min(cards.length,p.hand.length),to,cut,skip};
+      g.turn=seat;return {ok:true};
+    }
+  }
+  endMove(g,seat,cut,skip);
+  settle(g,rng);return {ok:true};
+}
+function resolvePending(g,seat,cards,rng=Math.random){
+  const q=g.pending;
+  if(!q||q.seat!==seat||g.over)return {error:'今は選べません'};
+  const p=g.players[seat];
+  if(q.type==='bomb'){
+    const r=Array.isArray(cards)?cards[0]:-1;
+    if(!Number.isInteger(r)||r<0||r>13)return {error:'数字を選んでください'};
+    let total=0;const order=[seat];
+    for(let i=1;i<g.players.length;i++)order.push((seat+i*g.dir+g.players.length*i)%g.players.length);
+    const live=order.filter(s=>isActive(g,s));
+    live.forEach(s=>{const h=g.players[s].hand,rest=h.filter(c=>rankOf(c)!==r);total+=h.length-rest.length;g.players[s].hand=rest;});
+    log(g,'Qボンバー!'+RANKS[r]+'が'+total+'枚捨てられた','rule');
+    g.pending=null;
+    live.forEach(s=>finishIfEmpty(g,s));
+    if(g.accusable&&g.accusable.seat===seat&&!p.hand.length)g.accusable.finished=true;
+    endMove(g,seat,q.cut,q.skip);
+    settle(g,rng);return {ok:true};
+  }
+  if(!Array.isArray(cards)||cards.length!==q.n||new Set(cards).size!==cards.length||!cards.every(c=>p.hand.includes(c)))
+    return {error:q.n+'枚選んでください'};
+  p.hand=p.hand.filter(c=>!cards.includes(c));
+  if(q.type!=='drop'&&isActive(g,q.to)){g.players[q.to].hand.push(...cards);log(g,p.name+'が'+g.players[q.to].name+'に'+q.n+'枚渡した');}
+  else log(g,p.name+'が'+q.n+'枚捨てた');
+  g.pending=null;
+  finishIfEmpty(g,seat);
+  if(g.accusable&&g.accusable.seat===seat&&!p.hand.length)g.accusable.finished=true;
+  endMove(g,seat,q.cut,q.skip);
+  settle(g,rng);return {ok:true};
+}
+function pass(g,seat,rng=Math.random){
+  if(g.over||g.draft||g.swap||g.waitClose||g.pending||g.turn!==seat||!isActive(g,seat))return {error:'今はパスできません'};
+  log(g,g.players[seat].name+':パス','pass');
+  countTurn(g);
+  doPassFlow(g,seat);
+  settle(g,rng);return {ok:true};
+}
+function accuse(g,seat,id,rng=Math.random){
+  const a=g.accusable;
+  if(g.over||!a||a.id!==id)return {error:'もう指摘できません'};
+  if(a.seat===seat||g.players[seat].out)return {error:'指摘できません'};
+  g.accusable=null;
+  const who=g.players[a.seat];
+  log(g,g.players[seat].name+'が'+who.name+'に「ダウト!」','rule');
+  if(a.bad.length){
+    g.players[seat].catches++;
+    const s=a.snap;
+    g.players.forEach((p,i)=>p.hand=p.out?[]:s.hands[i].slice());
+    Object.assign(g,{field:s.field,passes:s.passes,last:s.last,stall:s.stall,amnesty:s.amnesty,rev:s.rev,back:s.back,lock:s.lock,dir:s.dir,order:s.order.slice(),fouls:s.fouls.slice(),fallen:s.fallen,pending:null});
+    log(g,'指摘成功:'+a.bad.join('・')+'。札を戻して'+who.name+'は1回休み','bad');
+    if(a.finished){who.hand=[];g.fouls.push(a.seat);log(g,who.name+'は反則上がりで最下位','bad');}
+    penalize(g,a.seat);
+    doPassFlow(g,a.seat);   /* 違反者はパスした扱い。次の人の番 */
+  }else{
+    log(g,'指摘失敗。違反はなかった','bad');
+    penalize(g,seat);
+  }
+  settle(g,rng);return {ok:true,success:a.bad.length>0};
+}
+
+/* ---- CPU ---- */
+function candidateSets(g,seat){
+  const h=g.players[seat].hand,jk=h.filter(c=>c>=52),by={},sets=[],f=g.field,seqs=[];
+  if(has(g,'stairs')&&(!f||f.type==='seq')){
+    const seen=new Set();
+    for(let suit=0;suit<4;suit++)for(let low=0;low<11;low++)for(let len=3;low+len<=13;len++){
+      const got=[];
+      for(let r=low;r<low+len;r++)if(h.includes(suit*13+r))got.push(suit*13+r);
+      const need=len-got.length;
+      if(need>jk.length)break;
+      if(!got.length||(f&&len!==f.cards.length))continue;
+      const set=[...got,...jk.slice(0,need)],key=set.slice().sort((a,b)=>a-b).join();
+      if(!seen.has(key)&&setRank(set)<0){seen.add(key);seqs.push(set);}
+    }
+  }
+  if(f&&f.type==='seq')return seqs;
+  h.filter(c=>c<52).forEach(c=>(by[rankOf(c)]=by[rankOf(c)]||[]).push(c));
+  for(const group of Object.values(by)){
+    const m=group.length;
+    for(let mask=1;mask<(1<<m);mask++){
+      const part=group.filter((_,i)=>mask>>i&1);
+      for(let j=0;j<=jk.length;j++)sets.push([...part,...jk.slice(0,j)]);
+    }
+  }
+  for(let j=1;j<=jk.length;j++)sets.push(jk.slice(0,j));
+  return f?sets.filter(s=>s.length===f.cards.length):[...sets,...seqs];
+}
+function cpuChoose(g,seat,careless,rng=Math.random){
+  const all=candidateSets(g,seat).filter(s=>!shapeError(g,seat,s)),h=g.players[seat].hand;
+  const legal=all.filter(s=>!violations(g,seat,s,true).length);
+  const illegal=all.filter(s=>violations(g,seat,s,true).length);
+  const cheatP=careless?(g.cfg.mode==='accuse'?(legal.length?0.07:0.2):0.04):0;
+  const forget=careless&&rng()<0.12;
+  if(illegal.length&&rng()<cheatP)return {type:'play',cards:illegal[Math.floor(rng()*illegal.length)],riichi:true};
+  if(!legal.length){
+    const dump=illegal.find(s=>s.length===h.length);   /* 詰んだら反則上がりで抜ける */
+    if(!g.field&&dump&&rng()<0.5)return {type:'play',cards:dump,riichi:true};
+    return {type:'pass'};
+  }
+  const score=s=>{
+    const nj=s.filter(c=>c<52).length,jk=s.length-nj,sh=shapeIn(g,s),r=sh.rank;
+    const same=sh.type==='set'?h.filter(c=>rankOf(c)===r).length:0;
+    return (s.length===h.length?-1000:0)+strength(g,r)*2+jk*40+(same>s.length?6:0)-(g.field?0:nj*5);
+  };
+  legal.sort((a,b)=>score(a)-score(b));
+  const best=legal[0];
+  if(g.field&&best.length!==h.length&&h.length>5&&score(best)>30&&rng()<0.6)return {type:'pass'};
+  return {type:'play',cards:best,riichi:!forget};
+}
+function cpuPick(g,seat){
+  const q=g.pending;
+  if(q.type==='bomb'){
+    const mine=new Set(g.players[seat].hand.map(rankOf));
+    const free=[...Array(14).keys()].filter(r=>!mine.has(r));
+    const list=free.length?free:[...mine];
+    return [list[Math.floor(Math.random()*list.length)]];
+  }
+  return g.players[seat].hand.slice().sort((a,b)=>strength(g,rankOf(a))-strength(g,rankOf(b))).slice(0,q.n);
+}
+
+/* 相手の手札や反則の有無を含まない、その席の人に見せる情報 */
+function viewFor(g,seat){
+  return {
+    me:seat,cfg:g.cfg,turn:g.turn,turnCount:g.turnCount,round:g.round,
+    rules:g.cfg.hideRules?g.rules.filter(id=>g.cfg.basic.includes(id)):g.rules,ruleCount:g.rules.length,added:g.added,fx:g.fx,amnesty:g.amnesty,stairs:has(g,'stairs'),spade3:has(g,'spade3'),swapInfo:g.swapInfo[seat]||null,
+    swap:g.swap&&{mine:g.swap.tasks.find(t=>t.from===seat&&!t.done)||null,
+      waiting:g.swap.tasks.filter(t=>!t.done).map(t=>g.players[t.from].name)},
+    draft:g.draft&&{offer:g.draft.offers[seat]||null,picked:g.draft.picks[seat]||null,
+      waiting:Object.keys(g.draft.offers).filter(s=>!g.draft.picks[s]).map(s=>g.players[s].name)},
+    field:g.field,rev:g.rev,back:g.back,lock:g.lock,dir:g.dir,last:g.last,
+    players:g.players.map((p,i)=>({name:p.name,cpu:p.cpu,life:p.life,shield:p.shield,points:p.points,catches:p.catches,count:p.hand.length,out:p.out,
+      place:g.order.indexOf(i)+1,foul:g.fouls.includes(i),fallen:g.fallen===i,champ:g.champ===i})),
+    hand:g.players[seat].hand.slice(),
+    pending:g.pending&&{seat:g.pending.seat,type:g.pending.type,n:g.pending.n,to:g.pending.to},
+    accusable:g.accusable&&{id:g.accusable.id,seat:g.accusable.seat},
+    waitClose:g.waitClose,over:g.over,log:g.log.slice(-14),
+  };
+}
+
+/* 通信と画面。部屋を作った人の端末が進行役(ホスト)で、他の人には見えてよい情報だけを送る */
+const PREFIX='okitefue-dfg-v1-';
+const WINDOW_MS=4000,CLOSE_MS=6000;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k){try{return localStorage.getItem('dfg_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('dfg_'+k,v)}catch(e){}}};
+/* 想定外の不具合は画面に出して、内容を知らせてもらえるようにする */
+window.addEventListener('error',e=>toast('不具合が起きました:'+(e.message||'不明')+'(この文を知らせてください)'));
+const token=store.get('token')||Math.random().toString(36).slice(2,12);store.set('token',token);
+
+let role=null,peer=null,code='',myName=store.get('name')||'';
+function savedBasic(){
+  try{
+    let a=JSON.parse(store.get('basic2'));
+    if(!Array.isArray(a)){a=JSON.parse(store.get('basic'));if(Array.isArray(a))a=[...a,'swap','stairs'];}   /* 前の版の設定には新しい掟を足す */
+    if(Array.isArray(a))return COMMON.filter(i=>a.includes(i));
+  }catch(e){}
+  return DEFAULT_CFG.basic.slice();
+}
+let seats=[],cfg=Object.assign({},DEFAULT_CFG,{basic:savedBasic()}),G=null,lockUntil=0,timers=[],cpuAccuseFor=0; /* host */
+let hostConn=null,lobby=null,view=null; /* 画面に出すもの */
+let sel=[],riichiOn=false,armed=0,modal=null,chosen=null,seenFx=0,seenAdded=0,seenRound=0,bySuit=false,connecting=false;
+
+function toast(t){document.querySelectorAll('.err').forEach(e=>e.remove());const d=document.createElement('div');d.className='err';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
+
+/* ================= ホスト ================= */
+function createRoom(tries=0){
+  if(!window.Peer)return toast('通信の部品を読み込めません。電波を確認して開き直してください');
+  connecting=true;render();
+  const c=String(1000+Math.floor(Math.random()*9000));
+  const p=new Peer(PREFIX+c);
+  p.on('open',()=>{connecting=false;peer=p;code=c;role='host';seats=[{name:myName,token,cpu:false,conn:null,online:true}];publish();});
+  p.on('connection',acceptGuest);
+  p.on('error',e=>{
+    if(e.type==='unavailable-id'&&tries<5){p.destroy();createRoom(tries+1);return;}
+    if(role!=='host'){connecting=false;render();}
+    toast('通信エラー:'+e.type);
+  });
+  p.on('disconnected',()=>{if(!p.destroyed)p.reconnect();});
+}
+function acceptGuest(conn){
+  let seat=null;
+  conn.on('data',m=>{
+    if(!m||typeof m!=='object')return;
+    if(m.t==='join'){
+      const name=String(m.name||'ゲスト').slice(0,10),tk=String(m.token||'');
+      seat=seats.find(s=>!s.cpu&&s.token===tk&&tk);
+      if(seat){if(seat.conn&&seat.conn!==conn)seat.conn.close();}
+      else{
+        if(G){conn.send({t:'reject',why:'ゲームが進行中です'});return;}
+        if(seats.length>=6){conn.send({t:'reject',why:'満員です(6人まで)'});return;}
+        seat={name:uniqueName(name),token:tk,cpu:false};seats.push(seat);
+      }
+      seat.conn=conn;seat.online=true;publish();
+    }else if(seat&&seat.conn===conn){
+      const i=seats.indexOf(seat);
+      if(i>=0&&G){const r=handle(i,m);if(r&&r.error)conn.send({t:'error',why:r.error});}
+    }
+  });
+  conn.on('close',()=>{
+    if(!seat||seat.conn!==conn||role!=='host')return;
+    seat.online=false;seat.conn=null;
+    if(!G)seats.splice(seats.indexOf(seat),1);
+    publish();
+  });
+}
+function uniqueName(n){let x=n,i=2;while(seats.some(s=>s.name===x))x=n+(i++);return x;}
+function startSolo(){
+  role='host';code='';seats=[{name:myName,token,cpu:false,conn:null,online:true}];
+  for(let i=1;i<=3;i++)seats.push({name:'CPU'+i,cpu:true,online:true});
+  publish();
+}
+const solo=()=>role==='host'&&!code;
+function addCpu(){if(seats.length<6){seats.push({name:uniqueName('CPU'),cpu:true,online:true});publish();}}
+function startGame(){
+  if(seats.length<2)return toast('2人以上で始められます(CPUも追加できます)');
+  G=newGame(seats,cfg);seenAdded=0;seenFx=0;lockUntil=0;cpuAccuseFor=0;publish();
+}
+function backToLobby(){G=null;seats=seats.filter(s=>s.cpu||s.online);publish();}
+function handle(seat,m){
+  if(!G)return;
+  if((m.t==='play'||m.t==='pass'||m.t==='give'||m.t==='pick'||m.t==='swap')&&m.round!==G.round)return {error:'次の戦が始まりました'};
+  let r;
+  const before=G.accusable&&G.accusable.id;
+  if(m.t==='play'){
+    if(Date.now()<lockUntil)return {error:'指摘タイム中です'};
+    r=play(G,seat,m.cards,!!m.riichi);
+  }else if(m.t==='pass')r=pass(G,seat);
+  else if(m.t==='give')r=resolvePending(G,seat,m.cards);
+  else if(m.t==='pick')r=pick(G,seat,m.id);
+  else if(m.t==='swap')r=giveBack(G,seat,m.cards);
+  else if(m.t==='accuse')r=accuse(G,seat,m.id);
+  else return;
+  if(!r.error){
+    if(G.accusable&&G.accusable.id!==before)lockUntil=Date.now()+WINDOW_MS;
+    if(!G.accusable)lockUntil=0;
+    publish();
+  }
+  return r;
+}
+const isAuto=i=>seats[i].cpu||!seats[i].online;   /* 切断中の人はCPUが代打ちする */
+function schedule(){
+  timers.forEach(clearTimeout);timers=[];
+  if(!G||G.over||solo()&&modal)return;
+  const fast=solo()&&G.players[0].out;if(fast)lockUntil=0;
+  const later=(ms,fn)=>timers.push(setTimeout(fn,ms));
+  const a=G.accusable,wait=Math.max(0,lockUntil-Date.now());
+  if(G.draft){
+    const s=Object.keys(G.draft.offers).map(Number).find(i=>isAuto(i)&&!G.draft.picks[i]);
+    if(s!==undefined)later(fast?100:700,()=>{const o=G.draft.offers[s];handle(s,{t:'pick',round:G.round,id:o[Math.floor(Math.random()*o.length)]});});
+  }
+  else if(G.swap){
+    const t=G.swap.tasks.find(x=>!x.done&&isAuto(x.from));
+    if(t)later(fast?100:900,()=>{
+      const weak=G.players[t.from].hand.slice().sort((a,b)=>(a>=52?100:rankOf(a))-(b>=52?100:rankOf(b))).slice(0,t.n);
+      handle(t.from,{t:'swap',round:G.round,cards:weak});
+    });
+  }
+  else if(G.waitClose){later(fast?100:CLOSE_MS,()=>{closeWindow(G);lockUntil=0;publish();});}
+  else if(G.pending){if(isAuto(G.pending.seat))later(1300,()=>handle(G.pending.seat,{t:'give',round:G.round,cards:cpuPick(G,G.pending.seat)}));}
+  else if(isAuto(G.turn)){
+    later(fast?100:wait+1400,()=>{
+      const i=G.turn,c=cpuChoose(G,i,seats[i].cpu);
+      handle(i,Object.assign({t:c.type,round:G.round},c));
+    });
+  }
+  if(a){
+    if(cpuAccuseFor!==a.id){
+      cpuAccuseFor=a.id;
+      const who=seats.map((s,i)=>i).filter(i=>seats[i].cpu&&i!==a.seat&&!G.players[i].out&&Math.random()<(a.bad.length?0.18:0.006));
+      G.cpuAccuser=who.length?{seat:who[0],id:a.id,at:Date.now()+1500+Math.random()*1800}:null;
+    }
+    const c=G.cpuAccuser;
+    if(c&&c.id===a.id)later(Math.max(200,c.at-Date.now()),()=>handle(c.seat,{t:'accuse',id:c.id}));
+  }
+}
+function publish(){
+  const info={code,cfg,seats:seats.map(s=>({name:s.name,cpu:s.cpu,online:s.online}))};
+  seats.forEach((s,i)=>{
+    const v=G?Object.assign(viewFor(G,i),{lockMs:Math.max(0,lockUntil-Date.now()),offline:seats.map(x=>!x.online)}):null;
+    if(i===0){lobby=info;apply(v);}
+    else if(s.conn&&s.conn.open)s.conn.send({t:'state',lobby:info,view:v});
+  });
+  schedule();
+}
+
+/* ================= 参加する側 ================= */
+function joinRoom(c){
+  if(!window.Peer)return toast('通信の部品を読み込めません。電波を確認して開き直してください');
+  if(!/^\d{4}$/.test(c))return toast('4けたの部屋番号を入れてください');
+  connecting=true;code=c;render();
+  const p=new Peer();let retry=0,gone=false;
+  const stop=why=>{gone=true;connecting=false;role=null;lobby=view=null;p.destroy();toast(why);render();};
+  const dial=()=>{
+    const conn=p.connect(PREFIX+c,{reliable:true});
+    conn.on('open',()=>{retry=0;hostConn=conn;conn.send({t:'join',name:myName,token});});
+    conn.on('data',m=>{
+      if(m.t==='state'){connecting=false;role='guest';peer=p;lobby=m.lobby;apply(m.view);}
+      else if(m.t==='reject')stop(m.why);
+      else if(m.t==='error')toast(m.why);
+    });
+    conn.on('close',()=>{if(gone||hostConn!==conn)return;hostConn=null;toast('接続が切れました。つなぎ直しています…');setTimeout(again,1500);});
+  };
+  const again=()=>{if(gone||hostConn&&hostConn.open)return;if(++retry>5)return stop('部屋とつながりません');dial();setTimeout(again,5000);};
+  p.on('open',()=>{if(!hostConn)dial();});
+  p.on('error',e=>{
+    if(e.type==='peer-unavailable'){if(role==='guest')return;return stop('その番号の部屋が見つかりません');}
+    if(role!=='guest')stop('通信エラー:'+e.type);
+  });
+  p.on('disconnected',()=>{if(!gone&&!p.destroyed)p.reconnect();});
+}
+function send(m){
+  if(m.t!=='accuse')m.round=view.round;
+  if(role==='host'){const r=handle(0,m);if(r&&r.error)toast(r.error);}
+  else if(hostConn&&hostConn.open)hostConn.send(m);
+  else toast('接続中です');
+}
+
+/* ================= 画面 ================= */
+let lockedUntilLocal=0,lockTimer=null;
+function apply(v){
+  const prev=view;view=v;
+  if(!v){sel=[];modal=null;chosen=null;seenAdded=0;seenFx=0;seenRound=0;render();return;}
+  sel=sel.filter(c=>v.hand.includes(c));
+  if(!prev||prev.round!==v.round){sel=[];riichiOn=false;}
+  if(prev&&prev.turn===v.me&&v.turn!==v.me)riichiOn=false;
+  if(!prev||!prev.accusable||!v.accusable||prev.accusable.id!==v.accusable.id)armed=0;
+  if(v.fx&&v.fx.seq!==seenFx){
+    if(prev)flash(v.fx.text);   /* 途中から入った人には過去の演出を出さない */
+    seenFx=v.fx.seq;
+  }
+  if(!v.draft)chosen=null;
+  if(v.round===1&&!v.added)seenAdded=0;
+  if(v.added&&v.added.seq!==seenAdded){seenAdded=v.added.seq;modal={type:'decree',list:v.added.list};}
+  lockedUntilLocal=Date.now()+v.lockMs;
+  clearTimeout(lockTimer);if(v.lockMs>0)lockTimer=setTimeout(render,v.lockMs+30);
+  render();
+}
+function flash(text){
+  document.querySelectorAll('.flash').forEach(e=>e.remove());
+  const d=document.createElement('div');d.className='flash';d.textContent=text;document.body.appendChild(d);
+  setTimeout(()=>d.remove(),1500);
+}
+function cardHTML(c,cls='',attr=''){
+  const tag=attr?'button':'span';
+  if(c>=52)return `<${tag} class="cd jk ${cls}" ${attr}>JOKER</${tag}>`;
+  return `<${tag} class="cd ${suitOf(c)===1||suitOf(c)===2?'r':''} ${cls}" ${attr}><span>${SUITS[suitOf(c)]}</span><span>${RANKS[rankOf(c)]}</span></${tag}>`;
+}
+const ruleList=ids=>'<dl>'+ids.map(i=>`<dt>${RULES[i].n}${RULES[i].bad?'(禁止・義務)':''}</dt><dd>${RULES[i].d}</dd>`).join('')+'</dl>';
+function draftHTML(v){
+  const d=v.draft;
+  let body;
+  if(d.offer&&!d.picked){
+    body=`<h2 style="margin-top:0">次の戦に追加する掟を1つ選ぶ</h2>
+    ${d.offer.map(i=>`<button class="offer ${chosen===i?'on':''}" data-a="offer" data-id="${i}"><b>${RULES[i].n}</b><span class="tag">${RULES[i].bad?'禁止・義務':'効果'}</span><br>${RULES[i].d}</button>`).join('')}
+    <button class="main wide" data-a="pick" ${d.offer.includes(chosen)?'':'disabled'}>この掟にする</button>`;
+  }else{
+    body=`<p class="msg">${d.picked?'「'+RULES[d.picked].n+'」を選んだ':'掟選びを見守っています'}</p>
+    <p class="note" style="text-align:center">待っている人:${d.waiting.map(n=>esc(n)).join('・')}</p>`;
+  }
+  const result=v.log.filter(e=>e.t.startsWith('第'+v.round+'戦の結果')).pop();
+  return `<div class="overlay"><div class="sheet">${result?`<p class="note">${esc(result.t)}</p>`:''}${body}<button class="wide small" data-a="help">いまの掟と手引き</button></div></div>`;
+}
+const BASE_HELP=()=>`<p>手札を早くなくすと上がり。強さは弱い順に 3→4→…→K→A→2→JOKER。場と同じ枚数で、より強い数字を出します。JOKERは他の数字の代わりにもなります。出せないときはパス。<br>最初から入る掟は、開始前に選べます(はじめは<b>8切り</b>と<b>都落ち</b>)。👑は前の戦の1位です。</p>
+<p class="note">1戦が終わるたびに、その戦の上位4人まで(4人以下なら全員)が配られた3つから1つ選び、選ばれた「掟」が全部追加されます。一度に増えるのは最大4つです。掟に反した札も出せますが、反則です。ただし強さの順に反する札は出せません(革命・11バックがかかっている間は出せてしまい、反していれば反則)。ライフが0になると脱落。決めた戦数(またはターン数)が終わったとき、ライフが一番多い人の勝ち(同じなら免罪符の多さ、次に通算の順位点、最後にダウトを成功させた回数。順位点は各戦で「人数 − 順位」)。各戦で最初に上がった人は免罪符(ライフの減りを1回防ぐ・2枚まで)をもらえます。</p>`;
+
+function modalHTML(){
+  if(!modal)return '';
+  let body='';
+  if(modal.type==='decree'){
+    const items=modal.list.map(a=>`<div class="big">${RULES[a.id].n}</div><p>${RULES[a.id].d}</p><p class="note">${a.by.map(n=>esc(n)).join('・')}が選んだ</p>`).join('');
+    body=`<div class="sheet decree"><div>新しい掟</div>${items}${view&&view.cfg.hideRules?'<p class="note">この説明は今しか見られません</p>':''}<button class="main wide" data-a="close">心得た</button></div>`;
+  }else if(modal.type==='basic'){
+    body=`<div class="sheet"><h2 style="margin-top:0">最初から入れられる掟</h2>${ruleList(COMMON)}<button class="wide" data-a="close">閉じる</button></div>`;
+  }else{
+    const ids=view?view.rules:[];
+    const hidden=view?view.ruleCount-ids.length:0;
+    const list=(ids.length?ruleList(ids):'')+(view&&view.cfg.hideRules&&hidden?`<p class="note">記憶勝負のため、追加された掟(${hidden}個)は一覧に出ません</p>`:'');
+    body=`<div class="sheet">${view?'<h2>いまの掟</h2>'+list+'<h2>基本</h2>':''}${BASE_HELP()}<button class="wide" data-a="close">閉じる</button></div>`;
+  }
+  return `<div class="overlay">${body}</div>`;
+}
+function homeHTML(){
+  const q=(new URLSearchParams(location.search).get('room')||'').replace(/\D/g,'').slice(0,4);
+  return `<div style="text-align:center;margin-top:28px"><img src="${ICON_SRC}" width="96" height="96" alt="" style="border-radius:22px;box-shadow:0 6px 20px rgba(0,0,0,.45)"></div><h1 style="margin-top:12px">掟<b>大富豪</b></h1><p class="lead">掟は増える。破ればライフが減る。</p>
+  <div class="box"><h2 style="margin-top:0">あなたの名前</h2><input id="name" maxlength="10" value="${esc(myName)}" placeholder="なまえ">
+  <button class="main wide" data-a="solo" ${connecting?'disabled':''}>1人で遊ぶ(CPU対戦)</button>
+  ${SOLO_ONLY?'</div>':`<button class="wide" data-a="create" ${connecting?'disabled':''}>部屋を作る</button>
+  <div class="row" style="margin-top:14px"><input id="code" inputmode="numeric" maxlength="4" placeholder="部屋番号" value="${esc(q)}"><button data-a="join" ${connecting?'disabled':''}>参加する</button></div>
+  ${connecting?'<p class="note">接続しています…</p>':''}</div>`}
+  <button class="wide" data-a="help">遊び方</button>`;
+}
+function lobbyHTML(){
+  const h=role==='host',c=lobby.cfg;
+  const opt=(k,label,list)=>`<label class="set">${label}<select data-k="${k}" ${h?'':'disabled'}>${list.map(([v,t])=>`<option value="${v}" ${String(c[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`;
+  return `${lobby.code?`<div class="box"><h2 style="margin-top:0">部屋番号</h2><div class="code">${esc(lobby.code)}</div>
+  ${location.protocol.startsWith('http')?'<button class="wide" data-a="invite">招待リンクをコピー</button>':''}</div>`:''}
+  <div class="box"><h2 style="margin-top:0">参加者 ${lobby.seats.length}/6</h2>${lobby.seats.map((s,i)=>`<div class="rank"><span>${esc(s.name)}${i===0?'(ホスト)':''}</span>${h&&s.cpu?`<button class="small" data-a="kick" data-i="${i}">外す</button>`:''}</div>`).join('')}
+  ${h?`<button class="wide" data-a="cpu" ${lobby.seats.length>=6?'disabled':''}>CPUを追加</button>`:''}</div>
+  ${basicHTML(h,c.basic)}
+  <div class="box">${opt('mode','違反の判定',[['accuse','指摘されたら減る'],['auto','アプリが自動判定']])}
+  ${opt('life','ライフ',[[3,'3'],[5,'5'],[7,'7']])}
+  ${opt('end','終わるタイミング',[['r3','3戦(短い)'],['r5','5戦(ふつう)'],['r7','7戦(長い)'],['t100','100ターン'],['t200','200ターン']])}
+  ${opt('hideRules','掟の一覧',[['false','いつでも見られる'],['true','追加分は発表の時だけ']])}
+  <p class="note">${c.mode==='accuse'?'反則の札もそのまま場に出ます。ほかの人が「ダウト」で見抜けば出した人が−1で札は戻り1回休み。違反がなければ指摘した人が−1。':'反則の札を出すと、その場でライフが−1。札は手札に戻ります。'}</p></div>
+  ${h?'<div class="startbar"><button class="main wide" data-a="start">ゲーム開始</button></div>'+(lobby.code?'<p class="note">遊んでいる間、ホストはこの画面を開いたままにしてください。</p>':''):'<p class="msg">ホストの開始を待っています</p>'}
+  <button class="wide" data-a="help">遊び方</button>`;
+}
+function basicHTML(h,on){
+  return `<div class="box"><h2 style="margin-top:0">最初から入れる掟(${on.length}個)</h2>
+  <div class="basics">${COMMON.map(i=>`<button class="small ${on.includes(i)?'on':''}" data-a="basic" data-id="${i}" aria-pressed="${on.includes(i)}" ${h?'':'disabled'}>${on.includes(i)?'✓ ':''}${RULES[i].n}</button>`).join('')}</div>
+  <p class="note">外した掟は、戦の合間の3択に出てきます。</p>
+  <button class="wide small" data-a="basichelp">掟の説明を見る</button></div>`;
+}
+function gameHTML(){
+  const v=view,me=v.players[v.me];
+  const progress=v.cfg.end[0]==='r'?`<b>第${v.round}戦</b> / 全${v.cfg.end.slice(1)}戦`:`<b>${v.turnCount}</b> / ${v.cfg.end.slice(1)}ターン ・ 第${v.round}戦`;
+  const myTurn=!v.over&&!v.waitClose&&!v.swap&&v.turn===v.me&&!v.pending;
+  const swapping=v.swap&&v.swap.mine;
+  const picking=v.pending&&v.pending.seat===v.me;
+  const locked=Date.now()<lockedUntilLocal;
+  const players=v.players.map((p,i)=>`<div class="pl ${v.turn===i&&!v.over?'turn':''} ${p.out?'out':''}">
+    <div class="nm">${p.champ?'👑':''}${esc(p.name)}${i===v.me?'(自分)':''}</div>
+    <div class="life">${'♥'.repeat(p.life)}<i>${'♥'.repeat(Math.max(0,v.cfg.life-p.life))}</i></div>
+    <div>${p.out?'脱落':p.fallen?'都落ち':p.foul?'反則上がり':p.place?p.place+'抜け':'手札'+p.count}${p.shield?'・免'+p.shield:''}・${p.points}点${p.catches?'・指'+p.catches:''}${v.offline[i]?' ・切断':''}</div></div>`).join('');
+  const l=v.last;
+  const state=[v.rev?'革命中':'',v.back?'11バック中':'',v.lock?'縛り '+v.lock.map(s=>SUITS[s]).join(''):'',v.dir<0?'逆回り':'',v.amnesty?'次の親は掟を無視できる':''].filter(Boolean).join(' / ');
+  let table='<div class="note" style="margin-top:50px">場は空です</div>';
+  const si=v.swapInfo;
+  if(!l&&si)table=`<div class="note">カード交換</div>${si.gave.length?`<div class="under" style="margin-top:10px">渡した:${si.gave.map(c=>cardHTML(c,'mini')).join('')}</div>`:''}${si.got.length?`<div class="under" style="margin-top:10px">もらった:${si.got.map(c=>cardHTML(c,'mini')).join('')}</div>`:''}`;
+  if(l){
+    const canDoubt=v.accusable&&v.accusable.seat!==v.me&&!me.out&&!v.over;
+    const then=[l.reversed?'逆転中':'',l.lock?'縛り '+l.lock.map(s=>SUITS[s]).join(''):''].filter(Boolean).join('・');
+    table=`<div class="note">${esc(v.players[l.seat].name)}の札${l.riichi?' 「リーチ!」':''}${v.field?'':'(場は流れた)'}</div>
+    <div class="cards">${l.cards.map(c=>cardHTML(c,v.field?'':'dim')).join('')}</div>
+    <div class="under">${l.under?'その前の場:'+l.under.map(c=>cardHTML(c,'mini')).join(''):'場が空の状態から'}${then?'<span>('+then+')</span>':''}</div>
+    ${canDoubt?`<button class="doubt ${armed===v.accusable.id?'armed':''}" data-a="doubt">${armed===v.accusable.id?'もう一度押すと指摘':'ダウト!'}</button>`:''}`;
+  }
+  let msg='';
+  if(swapping)msg=`${esc(v.players[v.swap.mine.to].name)}に返す札を${v.swap.mine.n}枚選ぶ`;
+  else if(v.swap)msg=`カード交換中(${v.swap.waiting.map(n=>esc(n)).join('・')}が選んでいます)`;
+  else if(v.waitClose)msg='最後の札への指摘タイム…';
+  else if(picking&&v.pending.type==='bomb')msg='捨てさせる数字を選ぶ';
+  else if(picking)msg=v.pending.type!=='drop'?`${esc(v.players[v.pending.to].name)}に渡す札を${v.pending.n}枚選ぶ`:`捨てる札を${v.pending.n}枚選ぶ`;
+  else if(v.pending)msg=`${esc(v.players[v.pending.seat].name)}が札を選んでいます`;
+  else if(myTurn)msg=locked?'あなたの番(指摘タイム中)':'あなたの番';
+  else if(!v.over)msg=`${esc(v.players[v.turn].name)}の番`;
+  const hand=v.hand.slice().sort((a,b)=>bySuit?a-b:rankOf(a)-rankOf(b)||a-b);
+  let shape=null;
+  if(myTurn&&sel.length){
+    if(v.field&&sel.length!==v.field.cards.length)shape=v.field.cards.length+'枚で';
+    else{
+      const sh=shapeOf(sel,v.field,v.stairs,v.rev!==v.back);
+      if(!sh)shape=v.field&&v.field.type==='seq'?'階段で':v.stairs&&!v.field?'数字か階段で':'同じ数字だけ';
+      else if(orderBlocked(sel,sh.rank,v.field,v.rev,v.back,v.spade3))shape='場より強い数字で';
+    }
+  }
+  const act=picking&&v.pending.type==='bomb'?`<div class="ranks">${RANKS.map((n,i)=>`<button data-a="bomb" data-r="${i}">${n}</button>`).join('')}</div>`
+    :swapping?`<button class="main go" data-a="swap" ${sel.length===v.swap.mine.n?'':'disabled'}>返す(${sel.length}/${v.swap.mine.n})</button>`
+    :picking?`<button class="main go" data-a="give" ${sel.length===v.pending.n?'':'disabled'}>決定(${sel.length}/${v.pending.n})</button>`
+    :`<button data-a="pass" ${myTurn?'':'disabled'}>パス</button>
+    <button class="riichi ${riichiOn?'on':''}" data-a="riichi">リーチ</button>
+    <button class="main go" data-a="play" ${myTurn&&!locked&&sel.length&&!shape?'':'disabled'}>${shape||'出す'}</button>`;
+  let over='';
+  if(v.over&&!modal){
+    const w=v.over.winners.map(i=>esc(v.players[i].name)).join('・');
+    over=`<div class="overlay"><div class="sheet"><div class="decree"><div>${v.over.winners.length>1?'引き分け':'勝者'}</div><div class="big">${w}</div></div>
+    ${v.over.ranking.map((i,k)=>`<div class="rank"><span>${k+1}. ${esc(v.players[i].name)}</span><span>${(v.players[i].out?'脱落':'ライフ'+v.players[i].life+' / 免罪符'+v.players[i].shield)+' / '+v.players[i].points+'点'+(v.cfg.mode==='accuse'?' / 指摘'+v.players[i].catches:'')}</span></div>`).join('')}
+    ${role==='host'?'<button class="main wide" data-a="start">もう一度</button><button class="wide" data-a="lobby">ロビーに戻る</button>':'<p class="msg">ホストの操作を待っています</p>'}</div></div>`;
+  }
+  return `<div class="top"><span>${progress}</span><button class="small" data-a="help">掟 ${v.ruleCount}</button></div>
+  <div class="players">${players}</div>
+  <div class="rules">${v.rules.map(i=>`<button class="fuda" data-a="help">${RULES[i].n}</button>`).join('')}</div>
+  <div class="table"><div class="state">${state}</div>${table}</div>
+  <div class="log">${v.log.slice(-4).map(e=>`<div class="${e.k}">${esc(e.t)}</div>`).join('')}</div>
+  <div class="msg">${msg}</div>
+  <div class="hand">${hand.map(c=>cardHTML(c,sel.includes(c)?'sel':'',`data-a="card" data-c="${c}"`)).join('')}</div>
+  <div class="act">${act}<button data-a="sort" style="flex:none">${bySuit?'数字順':'マーク順'}</button></div>${v.draft&&!modal?draftHTML(v):''}${over}`;
+}
+function render(){
+  const keep={};document.querySelectorAll('#app input').forEach(e=>keep[e.id]=e.value);
+  const focus=document.activeElement&&document.activeElement.id;
+  const top=document.querySelector('.sheet')?.scrollTop||0;
+  $('app').innerHTML=(view?gameHTML():lobby?lobbyHTML():homeHTML())+modalHTML();
+  if(top&&document.querySelector('.sheet'))document.querySelector('.sheet').scrollTop=top;
+  for(const id in keep)if($(id))$(id).value=keep[id];
+  if(focus&&$(focus))$(focus).focus();
+}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('[data-a]');if(!b||b.disabled)return;
+  const a=b.dataset.a;
+  if(a==='create'||a==='join'||a==='solo'){
+    myName=$('name').value.trim()||'ゲスト';store.set('name',myName);
+    a==='solo'?startSolo():a==='create'?createRoom():joinRoom($('code').value.trim());
+  }else if(a==='help'){modal={type:'help'};render();if(solo())schedule();}
+  else if(a==='basichelp'){modal={type:'basic'};render();}
+  else if(a==='basic'){
+    if(role!=='host')return;
+    const id=b.dataset.id,set=cfg.basic.includes(id)?cfg.basic.filter(x=>x!==id):[...cfg.basic,id];
+    cfg.basic=COMMON.filter(i=>set.includes(i));store.set('basic2',JSON.stringify(cfg.basic));publish();
+  }
+  else if(a==='close'){modal=null;render();if(solo())schedule();}
+  else if(a==='cpu')addCpu();
+  else if(a==='kick'){seats.splice(+b.dataset.i,1);publish();}
+  else if(a==='start')startGame();
+  else if(a==='lobby')backToLobby();
+  else if(a==='invite'){
+    const url=location.origin+location.pathname+'?room='+lobby.code;
+    (navigator.clipboard?navigator.clipboard.writeText(url):Promise.reject()).then(()=>toast('コピーしました'),()=>toast(url));
+  }else if(a==='card'){
+    const c=+b.dataset.c;sel=sel.includes(c)?sel.filter(x=>x!==c):[...sel,c];render();
+  }else if(a==='sort'){bySuit=!bySuit;render();}
+  else if(a==='swap'){const cards=sel.slice();sel=[];send({t:'swap',cards});render();}
+  else if(a==='riichi'){riichiOn=!riichiOn;render();}
+  else if(a==='play'){send({t:'play',cards:sel.slice(),riichi:riichiOn});}
+  else if(a==='pass'){sel=[];send({t:'pass'});render();}
+  else if(a==='offer'){chosen=b.dataset.id;render();}
+  else if(a==='pick'){send({t:'pick',id:chosen});}
+  else if(a==='bomb'){send({t:'give',cards:[+b.dataset.r]});}
+  else if(a==='give'){send({t:'give',cards:sel.slice()});}
+  else if(a==='doubt'){
+    const id=view.accusable.id;
+    if(armed===id){armed=0;send({t:'accuse',id});}else{armed=id;render();}
+  }
+});
+document.addEventListener('change',e=>{
+  const k=e.target.dataset.k;if(!k||role!=='host')return;
+  const v=e.target.value;
+  cfg[k]=k==='mode'?v:k==='hideRules'?v==='true':+v;publish();
+});
+window.addEventListener('beforeunload',e=>{if(role){e.preventDefault();e.returnValue='';}});
+render();
+/* 遊んでいる間は画面を暗くしない。対応していない端末では何もしない */
+let wake=null;
+async function keepAwake(){
+  try{
+    if(!role||document.visibilityState!=='visible'||wake)return;
+    wake=await navigator.wakeLock.request('screen');
+    wake.addEventListener('release',()=>{wake=null;});
+  }catch(e){wake=null;}
+}
+document.addEventListener('visibilitychange',keepAwake);
+document.addEventListener('click',keepAwake);
+</script>
+<script>
+if('serviceWorker' in navigator&&location.protocol.indexOf('http')===0)window.addEventListener('load',()=>navigator.serviceWorker.register('sw.js').catch(()=>{}));
+</script>
+</body></html>
