@@ -606,7 +606,7 @@ function viewFor(g,seat){
 
 /* 通信と画面。部屋を作った人の端末が進行役(ホスト)で、他の人には見えてよい情報だけを送る */
 const PREFIX='okitefue-dfg-v1-';
-const WINDOW_MS=4000,CLOSE_MS=6000;
+const WINDOW_MS=6000,CLOSE_MS=8000;   /* ダウトを言える時間(次の人が出せるまで)/ 最後の札のあと */
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem('dfg_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('dfg_'+k,v)}catch(e){}}};
@@ -729,7 +729,10 @@ function handle(seat,m){
   if(m.t==='play'){
     if(Date.now()<lockUntil)return {error:'指摘タイム中です'};
     r=play(G,seat,m.cards,!!m.riichi);
-  }else if(m.t==='pass')r=pass(G,seat);
+  }else if(m.t==='pass'){
+    if(Date.now()<lockUntil)return {error:'指摘タイム中です'};   /* パスも、札が出せるようになるのと同じ時に */
+    r=pass(G,seat);
+  }
   else if(m.t==='give')r=resolvePending(G,seat,m.cards);
   else if(m.t==='pick')r=pick(G,seat,m.id);
   else if(m.t==='swap')r=giveBack(G,seat,m.cards);
@@ -1018,7 +1021,7 @@ function gameHTML(){
   const act=picking&&v.pending.type==='bomb'?`<div class="ranks">${RANKS.map((n,i)=>`<button data-a="bomb" data-r="${i}">${n}</button>`).join('')}</div>`
     :swapping?`<button class="main go" data-a="swap" ${sel.length===v.swap.mine.n?'':'disabled'}>返す(${sel.length}/${v.swap.mine.n})</button>`
     :picking?`<button class="main go" data-a="give" ${sel.length===v.pending.n?'':'disabled'}>決定(${sel.length}/${v.pending.n})</button>`
-    :`<button data-a="pass" ${myTurn?'':'disabled'}>パス</button>
+    :`<button data-a="pass" ${myTurn&&!locked?'':'disabled'}>パス</button>
     <button class="riichi ${riichiOn?'on':''}" data-a="riichi">リーチ</button>
     <button class="main go" data-a="play" ${myTurn&&!locked&&sel.length&&!shape?'':'disabled'}>${shape||'出す'}</button>`;
   let over='';
