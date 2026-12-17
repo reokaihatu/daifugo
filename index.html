@@ -614,7 +614,7 @@ function savedBasic(){
   return DEFAULT_CFG.basic.slice();
 }
 let seats=[],cfg=Object.assign({},DEFAULT_CFG,{basic:savedBasic()}),G=null,lockUntil=0,timers=[],cpuAccuseFor=0; /* host */
-let hostConn=null,lobby=null,view=null,guestResume=null; /* 画面に出すもの */
+let hostConn=null,lobby=null,view=null,guestResume=null,meIdx=0; /* 画面に出すもの */
 let sel=[],riichiOn=false,armed=0,modal=null,chosen=null,seenFx=0,seenAdded=0,seenRound=0,bySuit=false,connecting=false;
 
 function toast(t){document.querySelectorAll('.err').forEach(e=>e.remove());const d=document.createElement('div');d.className='err';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
@@ -625,7 +625,7 @@ function createRoom(tries=0){
   connecting=true;render();
   const c=String(1000+Math.floor(Math.random()*9000));
   const p=new Peer(PREFIX+c);
-  p.on('open',()=>{connecting=false;peer=p;code=c;role='host';seats=[{name:myName,token,cpu:false,conn:null,online:true}];hostBeat();publish();});
+  p.on('open',()=>{connecting=false;peer=p;code=c;role='host';meIdx=0;seats=[{name:myName,token,cpu:false,conn:null,online:true}];hostBeat();publish();});
   p.on('connection',acceptGuest);
   p.on('error',e=>{
     if(e.type==='unavailable-id'&&tries<5){p.destroy();createRoom(tries+1);return;}
@@ -640,6 +640,10 @@ function acceptGuest(conn){
     if(!m||typeof m!=='object')return;
     if(seat&&seat.conn===conn)seat.last=Date.now();
     if(m.t==='ping'){try{conn.send({t:'pong',ver:pubVer});}catch(e){}return;}
+    if(m.t==='rename'){
+      if(seat&&seat.conn===conn&&!G){const n=String(m.name||'').trim().slice(0,10);if(n){seat.name=uniqueName(n,seat);publish();}}
+      return;
+    }
     if(m.t==='sync'){if(seat&&seat.conn===conn)resend(seat);return;}
     if(m.t==='join'){
       const name=String(m.name||'ゲスト').slice(0,10),tk=String(m.token||'');
@@ -686,7 +690,7 @@ function hostBeat(){
     }
   },2000);
 }
-function uniqueName(n){let x=n,i=2;while(seats.some(s=>s.name===x))x=n+(i++);return x;}
+function uniqueName(n,except){let x=n,i=2;while(seats.some(s=>s!==except&&s.name===x))x=n+(i++);return x;}
 function startSolo(){
   role='host';code='';seats=[{name:myName,token,cpu:false,conn:null,online:true}];
   for(let i=1;i<=3;i++)seats.push({name:'CPU'+i,cpu:true,online:true});
@@ -761,7 +765,7 @@ function schedule(){
 let pubVer=0;
 function stateMsg(i,info){
   const v=G?Object.assign(viewFor(G,i),{lockMs:Math.max(0,lockUntil-Date.now()),offline:seats.map(x=>!x.online)}):null;
-  return {t:'state',lobby:info,view:v,ver:pubVer};
+  return {t:'state',lobby:info,view:v,ver:pubVer,me:i};
 }
 const lobbyInfo=()=>({code,cfg,seats:seats.map(s=>({name:s.name,cpu:s.cpu,online:s.online}))});
 function publish(){
@@ -794,7 +798,7 @@ function joinRoom(c){
     conn.on('data',m=>{
       lastRx=Date.now();
       if(!m)return;
-      if(m.t==='state'){gotVer=m.ver;connecting=false;role='guest';peer=p;lobby=m.lobby;apply(m.view);}
+      if(m.t==='state'){gotVer=m.ver;meIdx=m.me;connecting=false;role='guest';peer=p;lobby=m.lobby;apply(m.view);}
       else if(m.t==='pong'){if(role==='guest'&&m.ver!==gotVer&&Date.now()-syncAt>2500){syncAt=Date.now();try{conn.send({t:'sync'});}catch(e){}}}
       else if(m.t==='reject')stop(m.why);
       else if(m.t==='error')toast(m.why);
@@ -839,7 +843,8 @@ function send(m){
 let lockedUntilLocal=0,lockTimer=null;
 function apply(v){
   const prev=view;view=v;
-  if(!v){sel=[];modal=null;chosen=null;seenAdded=0;seenFx=0;seenRound=0;render();return;}
+  if(!v){sel=[];if(!modal||modal.type!=='rename')modal=null;chosen=null;seenAdded=0;seenFx=0;seenRound=0;render();return;}
+  if(modal&&modal.type==='rename')modal=null;
   sel=sel.filter(c=>v.hand.includes(c));
   if(!prev||prev.round!==v.round){sel=[];riichiOn=false;}
   if(prev&&prev.turn===v.me&&v.turn!==v.me)riichiOn=false;
@@ -889,6 +894,8 @@ function modalHTML(){
   if(modal.type==='decree'){
     const items=modal.list.map(a=>`<div class="big">${RULES[a.id].n}</div><p>${RULES[a.id].d}</p><p class="note">${a.by.map(n=>esc(n)).join('・')}が選んだ</p>`).join('');
     body=`<div class="sheet decree"><div>新しい掟</div>${items}${view&&view.cfg.hideRules?'<p class="note">この説明は今しか見られません</p>':''}<button class="main wide" data-a="close">心得た</button></div>`;
+  }else if(modal.type==='rename'){
+    body=`<div class="sheet"><h2 style="margin-top:0">名前を変える</h2><input id="newname" maxlength="10" value="${esc(myName)}" placeholder="なまえ"><button class="main wide" data-a="renameok">決定</button><button class="wide" data-a="close">やめる</button></div>`;
   }else if(modal.type==='basic'){
     body=`<div class="sheet"><h2 style="margin-top:0">最初から入れられる掟</h2>${ruleList(COMMON)}<button class="wide" data-a="close">閉じる</button></div>`;
   }else{
@@ -914,7 +921,7 @@ function lobbyHTML(){
   const opt=(k,label,list)=>`<label class="set">${label}<select data-k="${k}" ${h?'':'disabled'}>${list.map(([v,t])=>`<option value="${v}" ${String(c[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`;
   return `${lobby.code?`<div class="box"><h2 style="margin-top:0">部屋番号</h2><div class="code">${esc(lobby.code)}</div>
   ${location.protocol.startsWith('http')?'<button class="wide" data-a="invite">招待リンクをコピー</button>':''}</div>`:''}
-  <div class="box"><h2 style="margin-top:0">参加者 ${lobby.seats.length}/6</h2>${lobby.seats.map((s,i)=>`<div class="rank"><span>${esc(s.name)}${i===0?'(ホスト)':''}${!s.cpu&&!s.online?'(切断中)':''}</span>${h&&s.cpu?`<button class="small" data-a="kick" data-i="${i}">外す</button>`:''}</div>`).join('')}
+  <div class="box"><h2 style="margin-top:0">参加者 ${lobby.seats.length}/6</h2>${lobby.seats.map((s,i)=>`<div class="rank"><span>${esc(s.name)}${i===0?'(ホスト)':''}${!s.cpu&&!s.online?'(切断中)':''}</span>${i===meIdx&&!s.cpu?`<button class="small" data-a="rename">名前を変える</button>`:''}${h&&s.cpu?`<button class="small" data-a="kick" data-i="${i}">外す</button>`:''}</div>`).join('')}
   ${h?`<button class="wide" data-a="cpu" ${lobby.seats.length>=6?'disabled':''}>CPUを追加</button>`:''}</div>
   ${basicHTML(h,c.basic)}
   <div class="box">${opt('mode','違反の判定',[['accuse','指摘されたら減る'],['auto','アプリが自動判定']])}
@@ -1013,6 +1020,14 @@ document.addEventListener('click',e=>{
     a==='solo'?startSolo():a==='create'?createRoom():joinRoom($('code').value.trim());
   }else if(a==='help'){modal={type:'help'};render();if(solo())schedule();}
   else if(a==='basichelp'){modal={type:'basic'};render();}
+  else if(a==='rename'){modal={type:'rename'};render();setTimeout(()=>{const e=$('newname');if(e){e.focus();e.select();}},30);}
+  else if(a==='renameok'){
+    const n=($('newname').value||'').trim().slice(0,10);
+    if(!n)return toast('名前を入れてください');
+    modal=null;myName=n;store.set('name',n);
+    if(role==='host'){seats[0].name=uniqueName(n,seats[0]);publish();}
+    else{if(hostConn&&hostConn.open)hostConn.send({t:'rename',name:n});render();}
+  }
   else if(a==='basic'){
     if(role!=='host')return;
     const id=b.dataset.id,set=cfg.basic.includes(id)?cfg.basic.filter(x=>x!==id):[...cfg.basic,id];
