@@ -1,5 +1,5 @@
 /* 掟大富豪: 一度開けば、ネットがなくても1人用は遊べるように中身を覚えておく */
-const CACHE = 'okite-daifugo-v10';
+const CACHE = 'okite-daifugo-v11';
 const FILES = ['./', 'index.html', 'peerjs.min.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png', 'icons/favicon-64.png'];
 

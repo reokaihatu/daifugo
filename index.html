@@ -94,6 +94,19 @@ dt{font-weight:700;color:#ffb9aa;margin-top:10px}dd{font-size:13px}
 .spyrow{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
 .spyname{width:62px;flex:none;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-top:4px}
 .spycards{display:flex;flex-wrap:wrap;gap:3px}
+
+/* 自分の番の表示 */
+.msg.mine{position:relative;overflow:hidden;background:linear-gradient(180deg,#f0c75a,#d9a736);color:#1d1a10;border-radius:12px;padding:9px 8px 11px;font-size:20px;letter-spacing:.05em;animation:minepulse 1.4s ease-in-out infinite}
+.msg.mine.wait{background:#34304f;color:var(--kin);border:1px solid var(--kin);animation:none}
+.msg.other{color:var(--sub);font-weight:600;font-size:14px}
+.msgsub{font-size:12px;font-weight:600;letter-spacing:0;opacity:.85}
+.lockbar{position:absolute;left:0;bottom:0;height:4px;width:100%;background:var(--kin);transform-origin:left;animation-name:lockbar;animation-timing-function:linear;animation-fill-mode:forwards}
+@keyframes lockbar{from{transform:scaleX(1)}to{transform:scaleX(0)}}
+@keyframes minepulse{0%,100%{box-shadow:0 0 0 0 rgba(229,184,75,.55)}50%{box-shadow:0 0 16px 5px rgba(229,184,75,.55)}}
+.hand.mine{background:rgba(229,184,75,.09);border-top:2px solid var(--kin);border-radius:12px;padding:12px 4px 6px}
+.pl.turn .nm::before{content:'▶ ';color:var(--kin)}
+.pl.turn.me{box-shadow:0 0 12px 2px rgba(229,184,75,.65);background:#2e2c3f}
+@media (prefers-reduced-motion:reduce){.msg.mine{animation:none}}
 #app{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .act,.startbar{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 </style></head><body>
@@ -975,6 +988,7 @@ function spyHTML(v){
   const rows=v.spy.map((h,i)=>h&&h.length?`<div class="spyrow"><span class="spyname">${esc(v.players[i].name)}</span><div class="spycards">${h.slice().sort((a,b)=>rankOf(a)-rankOf(b)||a-b).map(c=>cardHTML(c,'mini')).join('')}</div></div>`:'').join('');
   return `<div class="spy"><div class="note">あがったので、みんなの手札が見られます</div>${rows||'<div class="note">もう手札を持っている人はいません</div>'}</div>`;
 }
+let wasCanAct=false;
 function gameHTML(){
   const v=view,me=v.players[v.me];
   const progress=v.cfg.end[0]==='r'?`<b>第${v.round}戦</b> / 全${v.cfg.end.slice(1)}戦`:`<b>${v.turnCount}</b> / ${v.cfg.end.slice(1)}ターン ・ 第${v.round}戦`;
@@ -982,7 +996,7 @@ function gameHTML(){
   const swapping=v.swap&&v.swap.mine;
   const picking=v.pending&&v.pending.seat===v.me;
   const locked=Date.now()<lockedUntilLocal;
-  const players=v.players.map((p,i)=>`<div class="pl ${v.turn===i&&!v.over?'turn':''} ${p.out?'out':''}">
+  const players=v.players.map((p,i)=>`<div class="pl ${v.turn===i&&!v.over?'turn':''} ${v.turn===i&&!v.over&&i===v.me?'me':''} ${p.out?'out':''}">
     <div class="nm">${p.champ?'👑':''}${esc(p.name)}${i===v.me?'(自分)':''}</div>
     <div class="life">${'♥'.repeat(p.life)}<i>${'♥'.repeat(Math.max(0,v.cfg.life-p.life))}</i></div>
     <div>${p.out?'脱落':p.fallen?'都落ち':p.foul?'反則上がり':p.place?p.place+'抜け':'手札'+p.count}${p.shield?'・免'+p.shield:''}・${p.points}点${p.catches?'・指'+p.catches:''}${v.offline[i]?' ・切断':''}</div></div>`).join('');
@@ -1006,8 +1020,17 @@ function gameHTML(){
   else if(picking&&v.pending.type==='bomb')msg='捨てさせる数字を選ぶ';
   else if(picking)msg=v.pending.type!=='drop'?`${esc(v.players[v.pending.to].name)}に渡す札を${v.pending.n}枚選ぶ`:`捨てる札を${v.pending.n}枚選ぶ`;
   else if(v.pending)msg=`${esc(v.players[v.pending.seat].name)}が札を選んでいます`;
-  else if(myTurn)msg=locked?'あなたの番(指摘タイム中)':'あなたの番';
+  else if(myTurn)msg=locked?'あなたの番です':'▶ あなたの番です';
   else if(!v.over)msg=`${esc(v.players[v.turn].name)}の番`;
+  /* 自分の番のとき:金色の帯で目立たせる。指摘タイム中は「待ち」表示+残り時間のバー。出せるようになった瞬間に震える */
+  const canAct=myTurn&&!locked;
+  let msgCls='msg';
+  if(myTurn&&!picking)msgCls=locked?'msg mine wait':'msg mine';
+  else if(!v.over&&!v.swap&&!v.pending&&!v.waitClose)msgCls='msg other';
+  const lockBar=myTurn&&locked&&!picking?`<span class="lockbar" style="animation-duration:${WINDOW_MS}ms;animation-delay:-${Math.max(0,WINDOW_MS-(lockedUntilLocal-Date.now()))}ms"></span>`:'';
+  const sub=myTurn&&!picking?`<div class="msgsub">${locked?'ダウトの受付が終わるまで、少し待ってください':'札を選んで「出す」か「パス」'}</div>`:'';
+  if(canAct&&!wasCanAct){try{navigator.vibrate&&navigator.vibrate([70,50,70]);}catch(e){}}
+  wasCanAct=canAct;
   const hand=v.hand.slice().sort((a,b)=>bySuit?a-b:rankOf(a)-rankOf(b)||a-b);
   let shape=null;
   if(myTurn&&sel.length){
@@ -1036,9 +1059,9 @@ function gameHTML(){
   <div class="rules">${v.rules.map(i=>`<button class="fuda" data-a="help">${RULES[i].n}</button>`).join('')}</div>
   <div class="table"><div class="state">${state}</div>${table}</div>
   <div class="log">${v.log.slice(-4).map(e=>`<div class="${e.k}">${esc(e.t)}</div>`).join('')}</div>
-  <div class="msg">${msg}</div>
+  <div class="${msgCls}">${msg}${sub}${lockBar}</div>
   ${spyHTML(v)}
-  <div class="hand">${hand.map(c=>cardHTML(c,sel.includes(c)?'sel':'',`data-a="card" data-c="${c}"`)).join('')}</div>
+  <div class="hand ${canAct&&!picking&&!swapping?'mine':''}">${hand.map(c=>cardHTML(c,sel.includes(c)?'sel':'',`data-a="card" data-c="${c}"`)).join('')}</div>
   <div class="act">${act}<button data-a="sort" style="flex:none">${bySuit?'数字順':'マーク順'}</button></div>${v.draft&&!modal?draftHTML(v):''}${over}`;
 }
 function render(){
