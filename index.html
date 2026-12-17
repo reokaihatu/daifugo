@@ -156,7 +156,8 @@ const SHIELD_MAX=2;
 function shuffle(a,rng){for(let i=a.length-1;i>0;i--){const j=Math.floor(rng()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
 
 function newGame(names,cfg,rng=Math.random){
-  const merged=Object.assign({},DEFAULT_CFG,cfg),basic=COMMON.filter(id=>merged.basic.includes(id));
+  const merged=Object.assign({},DEFAULT_CFG,cfg);if(!/^[rt]\d+$/.test(String(merged.end)))merged.end=DEFAULT_CFG.end;   /* 壊れた設定値でも止まらない */
+  const basic=COMMON.filter(id=>merged.basic.includes(id));
   const g={cfg:merged,
     players:names.map(p=>({name:p.name,cpu:!!p.cpu,life:0,shield:0,points:0,catches:0,outAt:0,hand:[],out:false})),
     turn:0,turnCount:0,round:0,rules:basic,pool:shuffle(Object.keys(RULES).filter(id=>!basic.includes(id)&&!(merged.mode==='auto'&&HARSH.includes(id))),rng),champ:null,
@@ -1098,7 +1099,7 @@ document.addEventListener('click',e=>{
 document.addEventListener('change',e=>{
   const k=e.target.dataset.k;if(!k||role!=='host')return;
   const v=e.target.value;
-  cfg[k]=k==='mode'?v:k==='hideRules'?v==='true':+v;publish();
+  cfg[k]=(k==='mode'||k==='end')?v:k==='hideRules'?v==='true':+v;publish();
 });
 window.addEventListener('beforeunload',e=>{if(role){e.preventDefault();e.returnValue='';}});
 render();
