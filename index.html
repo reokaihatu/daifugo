@@ -118,8 +118,8 @@ const RULES={
   lock:{n:'マーク縛り',d:'同じマークが2回続いたら、流れるまでそのマーク(とJOKER)しか出せない。',bad:1},
   step:{n:'刻み禁止',d:'場の「ちょうど1段階強い」数字を出してはいけない。',bad:1},
   face:{n:'親の絵札禁止',d:'場が空のとき、J・Q・Kから始めてはいけない。',bad:1},
-  four:{n:'4の単騎禁止',d:'4を1枚だけで出してはいけない。',bad:1},
-  heart:{n:'♥単騎禁止',d:'♥のカードを1枚だけで出してはいけない。',bad:1},
+  four:{n:'4の単騎禁止',d:'4を1枚だけで出してはいけない(最後の1枚は除く)。',bad:1},
+  heart:{n:'♥単騎禁止',d:'♥のカードを1枚だけで出してはいけない(最後の1枚は除く)。',bad:1},
   finish:{n:'反則上がり禁止',d:'JOKER・2・8を含む出し方で上がってはいけない。',bad:1},
   riichi:{n:'リーチ宣言',d:'出して残り1枚になるときは「リーチ」を押してから出す。',bad:1},
   amb:{n:'救急車',d:'9を2枚以上で出すと場が流れ、同じ人がもう一度出す。'},
@@ -132,8 +132,8 @@ const RULES={
   black:{n:'親は黒札',d:'場が空のとき、♠か♣を1枚も含まない出し方で始めてはいけない。',bad:1},
   color:{n:'同色返し禁止',d:'1枚出しで、場の札と同じ色(赤・黒)を重ねてはいけない。JOKERは除く。',bad:1},
   jump:{n:'大跳び禁止',d:'場より4段階以上強い数字を出してはいけない。JOKERは除く。',bad:1},
-  two:{n:'2の単騎禁止',d:'2を1枚だけで出してはいけない。',bad:1},
-  joker:{n:'JOKER単騎禁止',d:'JOKERを1枚だけで出してはいけない。',bad:1},
+  two:{n:'2の単騎禁止',d:'2を1枚だけで出してはいけない(最後の1枚は除く)。',bad:1},
+  joker:{n:'JOKER単騎禁止',d:'JOKERを1枚だけで出してはいけない(最後の1枚は除く)。',bad:1},
   facemulti:{n:'絵札は1枚ずつ',d:'J・Q・Kを2枚以上まとめて出してはいけない。',bad:1},
 };
 
@@ -299,8 +299,8 @@ function violations(g,seat,cards,riichi){
     if(on('color')&&one&&f.cards.length===1&&cards[0]<52&&f.cards[0]<52&&red(cards[0])===red(f.cards[0]))ng('color');
     if(on('jump')&&r!==13&&f.rank!==13&&strength(g,r)-strength(g,f.rank)>=4)ng('jump');
   }
-  if(on('two')&&one&&r===12)ng('two');
-  if(on('joker')&&one&&r===13)ng('joker');
+  if(on('two')&&one&&r===12&&hand.length>1)ng('two');
+  if(on('joker')&&one&&r===13&&hand.length>1)ng('joker');
   if(on('facemulti')&&!one&&(seq?cards.map((_,i)=>r+i).filter(face).length>=2:face(r)))ng('facemulti');
   const s3=has(g,'spade3')&&f&&f.cards.length===1&&f.rank===13&&cards.length===1&&cards[0]===0;
   if(f&&!s3){
@@ -309,8 +309,8 @@ function violations(g,seat,cards,riichi){
   }
   if(g.lock&&!s3&&!cards.every(c=>c>=52||g.lock.includes(suitOf(c))))out.push(RULES.lock.n);
   if(!f&&has(g,'face')&&r>=8&&r<=10)out.push(RULES.face.n);
-  if(has(g,'four')&&cards.length===1&&r===1)out.push(RULES.four.n);
-  if(has(g,'heart')&&cards.length===1&&suitOf(cards[0])===1)out.push(RULES.heart.n);
+  if(has(g,'four')&&cards.length===1&&r===1&&hand.length>1)out.push(RULES.four.n);
+  if(has(g,'heart')&&cards.length===1&&suitOf(cards[0])===1&&hand.length>1)out.push(RULES.heart.n);
   if(has(g,'finish')&&cards.length===hand.length&&cards.some(c=>c>=52||rankOf(c)===12||rankOf(c)===5))out.push(RULES.finish.n);
   if(has(g,'riichi')&&hand.length-cards.length===1&&!riichi)out.push(RULES.riichi.n);
   return out;
