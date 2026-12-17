@@ -88,6 +88,12 @@ dt{font-weight:700;color:#ffb9aa;margin-top:10px}dd{font-size:13px}
 .rank{display:flex;justify-content:space-between;border-bottom:1px solid var(--line);padding:7px 0}
 .note{font-size:12px;color:var(--sub);margin-top:8px}
 .err{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:var(--shu);padding:8px 14px;border-radius:9px;z-index:20;width:max-content;max-width:90vw}
+
+.topbtns{display:flex;gap:6px}
+.spy{margin:8px 0;padding:8px;background:var(--panel);border-radius:10px}
+.spyrow{display:flex;gap:8px;align-items:flex-start;margin:6px 0}
+.spyname{width:62px;flex:none;font-size:12px;color:var(--sub);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding-top:4px}
+.spycards{display:flex;flex-wrap:wrap;gap:3px}
 #app{padding-left:max(12px,env(safe-area-inset-left));padding-right:max(12px,env(safe-area-inset-right));padding-bottom:calc(24px + env(safe-area-inset-bottom))}
 .act,.startbar{padding-bottom:calc(8px + env(safe-area-inset-bottom))}
 </style></head><body>
@@ -588,6 +594,7 @@ function viewFor(g,seat){
     players:g.players.map((p,i)=>({name:p.name,cpu:p.cpu,life:p.life,shield:p.shield,points:p.points,catches:p.catches,count:p.hand.length,out:p.out,
       place:g.order.indexOf(i)+1,foul:g.fouls.includes(i),fallen:g.fallen===i,champ:g.champ===i})),
     hand:g.players[seat].hand.slice(),
+    spy:(g.players[seat].out||g.order.includes(seat)||g.fouls.includes(seat))?g.players.map((p,i)=>i===seat?null:p.hand.slice()):null,   /* あがった人は、ほかの人の手札が見られる */
     pending:g.pending&&{seat:g.pending.seat,type:g.pending.type,n:g.pending.n,to:g.pending.to},
     accusable:g.accusable&&{id:g.accusable.id,seat:g.accusable.seat},
     waitClose:g.waitClose,over:g.over,log:g.log.slice(-14),
@@ -614,7 +621,7 @@ function savedBasic(){
   return DEFAULT_CFG.basic.slice();
 }
 let seats=[],cfg=Object.assign({},DEFAULT_CFG,{basic:savedBasic()}),G=null,lockUntil=0,timers=[],cpuAccuseFor=0; /* host */
-let hostConn=null,lobby=null,view=null,guestResume=null,meIdx=0; /* 画面に出すもの */
+let hostConn=null,lobby=null,view=null,guestResume=null,guestLeave=null,meIdx=0; /* 画面に出すもの */
 let sel=[],riichiOn=false,armed=0,modal=null,chosen=null,seenFx=0,seenAdded=0,seenRound=0,bySuit=false,connecting=false;
 
 function toast(t){document.querySelectorAll('.err').forEach(e=>e.remove());const d=document.createElement('div');d.className='err';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
@@ -642,6 +649,13 @@ function acceptGuest(conn){
     if(m.t==='ping'){try{conn.send({t:'pong',ver:pubVer});}catch(e){}return;}
     if(m.t==='rename'){
       if(seat&&seat.conn===conn&&!G){const n=String(m.name||'').trim().slice(0,10);if(n){seat.name=uniqueName(n,seat);publish();}}
+      return;
+    }
+    if(m.t==='leave'){
+      if(seat&&seat.conn===conn){
+        if(G)dropSeat(seat);   /* ゲーム中はCPUが代わりに続ける */
+        else{seats.splice(seats.indexOf(seat),1);try{conn.close();}catch(e){}publish();}
+      }
       return;
     }
     if(m.t==='sync'){if(seat&&seat.conn===conn)resend(seat);return;}
@@ -789,7 +803,7 @@ function joinRoom(c){
   if(!/^\d{4}$/.test(c))return toast('4けたの部屋番号を入れてください');
   connecting=true;code=c;render();
   const p=new Peer();let retry=0,gone=false,lastRx=Date.now(),dialAt=0,beat=null,gotVer=-1,syncAt=0;
-  const stop=why=>{gone=true;clearInterval(beat);guestResume=null;connecting=false;role=null;lobby=view=null;p.destroy();toast(why);render();};
+  const stop=why=>{gone=true;clearInterval(beat);guestResume=null;guestLeave=null;connecting=false;role=null;lobby=view=null;p.destroy();toast(why);render();};
   const lost=conn=>{if(gone||hostConn!==conn)return;hostConn=null;try{conn.close();}catch(e){}toast('接続が切れました。つなぎ直しています…');setTimeout(again,1500);};
   const dial=()=>{
     if(Date.now()-dialAt<3000)return;dialAt=Date.now();
@@ -817,6 +831,12 @@ function joinRoom(c){
     if(Date.now()-lastRx>10000)return lost(hostConn);
     try{hostConn.send({t:'ping'});}catch(e){}
   },3000);
+  guestLeave=()=>{
+    const hc=hostConn;hostConn=null;
+    try{hc&&hc.open&&hc.send({t:'leave'});}catch(e){}
+    setTimeout(()=>{try{hc&&hc.close();}catch(e){}},300);
+    stop('部屋から抜けました');
+  };
   /* アプリから戻ってきたら、すぐ確かめる */
   guestResume=()=>{
     if(gone)return;retry=0;
@@ -894,6 +914,12 @@ function modalHTML(){
   if(modal.type==='decree'){
     const items=modal.list.map(a=>`<div class="big">${RULES[a.id].n}</div><p>${RULES[a.id].d}</p><p class="note">${a.by.map(n=>esc(n)).join('・')}が選んだ</p>`).join('');
     body=`<div class="sheet decree"><div>新しい掟</div>${items}${view&&view.cfg.hideRules?'<p class="note">この説明は今しか見られません</p>':''}<button class="main wide" data-a="close">心得た</button></div>`;
+  }else if(modal.type==='quit'){
+    body=role==='host'
+      ?`<div class="sheet"><h2 style="margin-top:0">ゲームを途中で終える</h2><p class="note">「結果を見る」は、いまのライフ・免罪符・順位点などで順位をつけて終わります。「ロビーに戻る」は、このゲームを破棄してやり直します。</p>
+        <button class="main wide" data-a="quitresult">いまの順位で結果を見る</button><button class="wide" data-a="quitlobby">ロビーに戻る(ゲームは破棄)</button><button class="wide" data-a="close">続ける</button></div>`
+      :`<div class="sheet"><h2 style="margin-top:0">この部屋から抜ける</h2><p class="note">抜けても、ほかの人のゲームは続きます。あなたの分はCPUが代わりに打ちます。</p>
+        <button class="main wide" data-a="leave">抜ける</button><button class="wide" data-a="close">続ける</button></div>`;
   }else if(modal.type==='rename'){
     body=`<div class="sheet"><h2 style="margin-top:0">名前を変える</h2><input id="newname" maxlength="10" value="${esc(myName)}" placeholder="なまえ"><button class="main wide" data-a="renameok">決定</button><button class="wide" data-a="close">やめる</button></div>`;
   }else if(modal.type==='basic'){
@@ -937,6 +963,11 @@ function basicHTML(h,on){
   <div class="basics">${COMMON.map(i=>`<button class="small ${on.includes(i)?'on':''}" data-a="basic" data-id="${i}" aria-pressed="${on.includes(i)}" ${h?'':'disabled'}>${on.includes(i)?'✓ ':''}${RULES[i].n}</button>`).join('')}</div>
   <p class="note">外した掟は、戦の合間の3択に出てきます。</p>
   <button class="wide small" data-a="basichelp">掟の説明を見る</button></div>`;
+}
+function spyHTML(v){
+  if(!v.spy)return '';
+  const rows=v.spy.map((h,i)=>h&&h.length?`<div class="spyrow"><span class="spyname">${esc(v.players[i].name)}</span><div class="spycards">${h.slice().sort((a,b)=>rankOf(a)-rankOf(b)||a-b).map(c=>cardHTML(c,'mini')).join('')}</div></div>`:'').join('');
+  return `<div class="spy"><div class="note">あがったので、みんなの手札が見られます</div>${rows||'<div class="note">もう手札を持っている人はいません</div>'}</div>`;
 }
 function gameHTML(){
   const v=view,me=v.players[v.me];
@@ -994,12 +1025,13 @@ function gameHTML(){
     ${v.over.ranking.map((i,k)=>`<div class="rank"><span>${k+1}. ${esc(v.players[i].name)}</span><span>${(v.players[i].out?'脱落':'ライフ'+v.players[i].life+' / 免罪符'+v.players[i].shield)+' / '+v.players[i].points+'点'+(v.cfg.mode==='accuse'?' / 指摘'+v.players[i].catches:'')}</span></div>`).join('')}
     ${role==='host'?'<button class="main wide" data-a="start">もう一度</button><button class="wide" data-a="lobby">ロビーに戻る</button>':'<p class="msg">ホストの操作を待っています</p>'}</div></div>`;
   }
-  return `<div class="top"><span>${progress}</span><button class="small" data-a="help">掟 ${v.ruleCount}</button></div>
+  return `<div class="top"><span>${progress}</span><span class="topbtns">${v.over?'':'<button class="small" data-a="quit">終了</button>'}<button class="small" data-a="help">掟 ${v.ruleCount}</button></span></div>
   <div class="players">${players}</div>
   <div class="rules">${v.rules.map(i=>`<button class="fuda" data-a="help">${RULES[i].n}</button>`).join('')}</div>
   <div class="table"><div class="state">${state}</div>${table}</div>
   <div class="log">${v.log.slice(-4).map(e=>`<div class="${e.k}">${esc(e.t)}</div>`).join('')}</div>
   <div class="msg">${msg}</div>
+  ${spyHTML(v)}
   <div class="hand">${hand.map(c=>cardHTML(c,sel.includes(c)?'sel':'',`data-a="card" data-c="${c}"`)).join('')}</div>
   <div class="act">${act}<button data-a="sort" style="flex:none">${bySuit?'数字順':'マーク順'}</button></div>${v.draft&&!modal?draftHTML(v):''}${over}`;
 }
@@ -1020,6 +1052,10 @@ document.addEventListener('click',e=>{
     a==='solo'?startSolo():a==='create'?createRoom():joinRoom($('code').value.trim());
   }else if(a==='help'){modal={type:'help'};render();if(solo())schedule();}
   else if(a==='basichelp'){modal={type:'basic'};render();}
+  else if(a==='quit'){modal={type:'quit'};render();}
+  else if(a==='quitresult'){modal=null;if(G&&!G.over){finishGame(G);lockUntil=0;publish();}else render();}
+  else if(a==='quitlobby'){modal=null;backToLobby();}
+  else if(a==='leave'){modal=null;if(guestLeave)guestLeave();else render();}
   else if(a==='rename'){modal={type:'rename'};render();setTimeout(()=>{const e=$('newname');if(e){e.focus();e.select();}},30);}
   else if(a==='renameok'){
     const n=($('newname').value||'').trim().slice(0,10);
