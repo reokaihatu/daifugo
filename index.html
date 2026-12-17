@@ -614,7 +614,7 @@ function savedBasic(){
   return DEFAULT_CFG.basic.slice();
 }
 let seats=[],cfg=Object.assign({},DEFAULT_CFG,{basic:savedBasic()}),G=null,lockUntil=0,timers=[],cpuAccuseFor=0; /* host */
-let hostConn=null,lobby=null,view=null; /* 画面に出すもの */
+let hostConn=null,lobby=null,view=null,guestResume=null; /* 画面に出すもの */
 let sel=[],riichiOn=false,armed=0,modal=null,chosen=null,seenFx=0,seenAdded=0,seenRound=0,bySuit=false,connecting=false;
 
 function toast(t){document.querySelectorAll('.err').forEach(e=>e.remove());const d=document.createElement('div');d.className='err';d.textContent=t;document.body.appendChild(d);setTimeout(()=>d.remove(),2600);}
@@ -625,7 +625,7 @@ function createRoom(tries=0){
   connecting=true;render();
   const c=String(1000+Math.floor(Math.random()*9000));
   const p=new Peer(PREFIX+c);
-  p.on('open',()=>{connecting=false;peer=p;code=c;role='host';seats=[{name:myName,token,cpu:false,conn:null,online:true}];publish();});
+  p.on('open',()=>{connecting=false;peer=p;code=c;role='host';seats=[{name:myName,token,cpu:false,conn:null,online:true}];hostBeat();publish();});
   p.on('connection',acceptGuest);
   p.on('error',e=>{
     if(e.type==='unavailable-id'&&tries<5){p.destroy();createRoom(tries+1);return;}
@@ -638,6 +638,9 @@ function acceptGuest(conn){
   let seat=null;
   conn.on('data',m=>{
     if(!m||typeof m!=='object')return;
+    if(seat&&seat.conn===conn)seat.last=Date.now();
+    if(m.t==='ping'){try{conn.send({t:'pong',ver:pubVer});}catch(e){}return;}
+    if(m.t==='sync'){if(seat&&seat.conn===conn)resend(seat);return;}
     if(m.t==='join'){
       const name=String(m.name||'ゲスト').slice(0,10),tk=String(m.token||'');
       seat=seats.find(s=>!s.cpu&&s.token===tk&&tk);
@@ -647,7 +650,7 @@ function acceptGuest(conn){
         if(seats.length>=6){conn.send({t:'reject',why:'満員です(6人まで)'});return;}
         seat={name:uniqueName(name),token:tk,cpu:false};seats.push(seat);
       }
-      seat.conn=conn;seat.online=true;publish();
+      seat.conn=conn;seat.online=true;seat.last=Date.now();seat.gone=0;publish();
     }else if(seat&&seat.conn===conn){
       const i=seats.indexOf(seat);
       if(i>=0&&G){const r=handle(i,m);if(r&&r.error)conn.send({t:'error',why:r.error});}
@@ -655,10 +658,33 @@ function acceptGuest(conn){
   });
   conn.on('close',()=>{
     if(!seat||seat.conn!==conn||role!=='host')return;
-    seat.online=false;seat.conn=null;
-    if(!G)seats.splice(seats.indexOf(seat),1);
-    publish();
+    dropSeat(seat);
   });
+}
+/* つながりが切れた人は、すぐには消さない。ロビーでは60秒、戻ってくるのを待つ(ゲーム中はCPUが代打ち) */
+function dropSeat(s){
+  if(!s.online&&!s.conn)return;
+  const c=s.conn;s.online=false;s.conn=null;s.gone=Date.now();
+  try{c&&c.close();}catch(e){}
+  publish();
+}
+/* 2秒ごとの見回り:返事が12秒ない人は切れたとみなす。ホスト自身のスマホが眠っていたあとは数え直す */
+let beatT=null,beatLast=0;
+function hostBeat(){
+  if(beatT)return;beatLast=Date.now();
+  beatT=setInterval(()=>{
+    if(role!=='host'||!code)return;
+    const now=Date.now(),slept=now-beatLast>6000;beatLast=now;
+    for(let i=1;i<seats.length;i++){
+      const s=seats[i];if(s.cpu||!s.online)continue;
+      if(slept)s.last=now;
+      else if(now-(s.last||0)>12000)dropSeat(s);
+    }
+    if(!G){
+      const keep=seats.filter((s,i)=>i===0||s.cpu||s.online||now-(s.gone||0)<60000);
+      if(keep.length!==seats.length){seats=keep;publish();}
+    }
+  },2000);
 }
 function uniqueName(n){let x=n,i=2;while(seats.some(s=>s.name===x))x=n+(i++);return x;}
 function startSolo(){
@@ -669,6 +695,7 @@ function startSolo(){
 const solo=()=>role==='host'&&!code;
 function addCpu(){if(seats.length<6){seats.push({name:uniqueName('CPU'),cpu:true,online:true});publish();}}
 function startGame(){
+  seats=seats.filter(s=>s.cpu||s.online);
   if(seats.length<2)return toast('2人以上で始められます(CPUも追加できます)');
   G=newGame(seats,cfg);seenAdded=0;seenFx=0;lockUntil=0;cpuAccuseFor=0;publish();
 }
@@ -730,14 +757,26 @@ function schedule(){
     if(c&&c.id===a.id)later(Math.max(200,c.at-Date.now()),()=>handle(c.seat,{t:'accuse',id:c.id}));
   }
 }
+/* pubVer:状態を送るたびに増える番号。参加者の手元の番号が古ければ、自動で最新を取り直す */
+let pubVer=0;
+function stateMsg(i,info){
+  const v=G?Object.assign(viewFor(G,i),{lockMs:Math.max(0,lockUntil-Date.now()),offline:seats.map(x=>!x.online)}):null;
+  return {t:'state',lobby:info,view:v,ver:pubVer};
+}
+const lobbyInfo=()=>({code,cfg,seats:seats.map(s=>({name:s.name,cpu:s.cpu,online:s.online}))});
 function publish(){
-  const info={code,cfg,seats:seats.map(s=>({name:s.name,cpu:s.cpu,online:s.online}))};
+  pubVer++;
+  const info=lobbyInfo();
   seats.forEach((s,i)=>{
-    const v=G?Object.assign(viewFor(G,i),{lockMs:Math.max(0,lockUntil-Date.now()),offline:seats.map(x=>!x.online)}):null;
-    if(i===0){lobby=info;apply(v);}
-    else if(s.conn&&s.conn.open)s.conn.send({t:'state',lobby:info,view:v});
+    const m=stateMsg(i,info);
+    if(i===0){lobby=info;apply(m.view);}
+    else if(s.conn&&s.conn.open)try{s.conn.send(m);}catch(e){}
   });
   schedule();
+}
+function resend(seat){
+  const i=seats.indexOf(seat);
+  if(i>0&&seat.conn&&seat.conn.open)try{seat.conn.send(stateMsg(i,lobbyInfo()));}catch(e){}
 }
 
 /* ================= 参加する側 ================= */
@@ -745,19 +784,43 @@ function joinRoom(c){
   if(!window.Peer)return toast('通信の部品を読み込めません。電波を確認して開き直してください');
   if(!/^\d{4}$/.test(c))return toast('4けたの部屋番号を入れてください');
   connecting=true;code=c;render();
-  const p=new Peer();let retry=0,gone=false;
-  const stop=why=>{gone=true;connecting=false;role=null;lobby=view=null;p.destroy();toast(why);render();};
+  const p=new Peer();let retry=0,gone=false,lastRx=Date.now(),dialAt=0,beat=null,gotVer=-1,syncAt=0;
+  const stop=why=>{gone=true;clearInterval(beat);guestResume=null;connecting=false;role=null;lobby=view=null;p.destroy();toast(why);render();};
+  const lost=conn=>{if(gone||hostConn!==conn)return;hostConn=null;try{conn.close();}catch(e){}toast('接続が切れました。つなぎ直しています…');setTimeout(again,1500);};
   const dial=()=>{
+    if(Date.now()-dialAt<3000)return;dialAt=Date.now();
     const conn=p.connect(PREFIX+c,{reliable:true});
-    conn.on('open',()=>{retry=0;hostConn=conn;conn.send({t:'join',name:myName,token});});
+    conn.on('open',()=>{retry=0;lastRx=Date.now();hostConn=conn;conn.send({t:'join',name:myName,token});});
     conn.on('data',m=>{
-      if(m.t==='state'){connecting=false;role='guest';peer=p;lobby=m.lobby;apply(m.view);}
+      lastRx=Date.now();
+      if(!m)return;
+      if(m.t==='state'){gotVer=m.ver;connecting=false;role='guest';peer=p;lobby=m.lobby;apply(m.view);}
+      else if(m.t==='pong'){if(role==='guest'&&m.ver!==gotVer&&Date.now()-syncAt>2500){syncAt=Date.now();try{conn.send({t:'sync'});}catch(e){}}}
       else if(m.t==='reject')stop(m.why);
       else if(m.t==='error')toast(m.why);
     });
-    conn.on('close',()=>{if(gone||hostConn!==conn)return;hostConn=null;toast('接続が切れました。つなぎ直しています…');setTimeout(again,1500);});
+    conn.on('close',()=>lost(conn));
   };
-  const again=()=>{if(gone||hostConn&&hostConn.open)return;if(++retry>5)return stop('部屋とつながりません');dial();setTimeout(again,5000);};
+  const again=()=>{
+    if(gone||hostConn&&hostConn.open)return;
+    if(++retry>24)return stop('部屋とつながりません');
+    if(p.disconnected&&!p.destroyed){try{p.reconnect();}catch(e){}setTimeout(again,1500);return;}
+    dial();setTimeout(again,5000);
+  };
+  /* 3秒ごとに生存確認。10秒返事がなければ切れたとみなして、つなぎ直す */
+  beat=setInterval(()=>{
+    if(gone||!hostConn||!hostConn.open)return;
+    if(Date.now()-lastRx>10000)return lost(hostConn);
+    try{hostConn.send({t:'ping'});}catch(e){}
+  },3000);
+  /* アプリから戻ってきたら、すぐ確かめる */
+  guestResume=()=>{
+    if(gone)return;retry=0;
+    if(hostConn&&hostConn.open){
+      const at=Date.now();try{hostConn.send({t:'ping'});}catch(e){}
+      setTimeout(()=>{if(!gone&&hostConn&&lastRx<at)lost(hostConn);},4000);
+    }else{dialAt=0;again();}
+  };
   p.on('open',()=>{if(!hostConn)dial();});
   p.on('error',e=>{
     if(e.type==='peer-unavailable'){if(role==='guest')return;return stop('その番号の部屋が見つかりません');}
@@ -851,7 +914,7 @@ function lobbyHTML(){
   const opt=(k,label,list)=>`<label class="set">${label}<select data-k="${k}" ${h?'':'disabled'}>${list.map(([v,t])=>`<option value="${v}" ${String(c[k])===String(v)?'selected':''}>${t}</option>`).join('')}</select></label>`;
   return `${lobby.code?`<div class="box"><h2 style="margin-top:0">部屋番号</h2><div class="code">${esc(lobby.code)}</div>
   ${location.protocol.startsWith('http')?'<button class="wide" data-a="invite">招待リンクをコピー</button>':''}</div>`:''}
-  <div class="box"><h2 style="margin-top:0">参加者 ${lobby.seats.length}/6</h2>${lobby.seats.map((s,i)=>`<div class="rank"><span>${esc(s.name)}${i===0?'(ホスト)':''}</span>${h&&s.cpu?`<button class="small" data-a="kick" data-i="${i}">外す</button>`:''}</div>`).join('')}
+  <div class="box"><h2 style="margin-top:0">参加者 ${lobby.seats.length}/6</h2>${lobby.seats.map((s,i)=>`<div class="rank"><span>${esc(s.name)}${i===0?'(ホスト)':''}${!s.cpu&&!s.online?'(切断中)':''}</span>${h&&s.cpu?`<button class="small" data-a="kick" data-i="${i}">外す</button>`:''}</div>`).join('')}
   ${h?`<button class="wide" data-a="cpu" ${lobby.seats.length>=6?'disabled':''}>CPUを追加</button>`:''}</div>
   ${basicHTML(h,c.basic)}
   <div class="box">${opt('mode','違反の判定',[['accuse','指摘されたら減る'],['auto','アプリが自動判定']])}
@@ -995,7 +1058,13 @@ async function keepAwake(){
     wake.addEventListener('release',()=>{wake=null;});
   }catch(e){wake=null;}
 }
-document.addEventListener('visibilitychange',keepAwake);
+document.addEventListener('visibilitychange',()=>{
+  keepAwake();
+  if(document.visibilityState!=='visible')return;
+  if(role==='host'&&peer&&peer.disconnected&&!peer.destroyed){try{peer.reconnect();}catch(e){}}
+  if(guestResume)guestResume();
+});
+window.addEventListener('online',()=>{if(guestResume)guestResume();});
 document.addEventListener('click',keepAwake);
 </script>
 <script>
