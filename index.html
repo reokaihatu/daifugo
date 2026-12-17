@@ -147,6 +147,8 @@ const RULES={
 const COMMON=['cut8','miyako','swap','stairs','rev','back11','lock','spade3','skip5','give7','rev9','drop10','bomb','amb','finish'];
 const DEFAULT_CFG={mode:'accuse',life:5,end:'r5',hideRules:false,basic:['cut8','miyako','swap','stairs']};
 const OFFER=3,PICKERS=4,ROUND_CAP=400;
+/* 自動判定では、手の2割以上が違反になる「きつすぎる禁止」は候補に出さない(test/harsh.js で測定) */
+const HARSH=['leadone','heart','jump','black','leadeven'];
 const endRounds=g=>g.cfg.end[0]==='r'?+g.cfg.end.slice(1):0;
 const endTurns=g=>g.cfg.end[0]==='t'?+g.cfg.end.slice(1):0;
 const SHIELD_MAX=2;
@@ -157,7 +159,7 @@ function newGame(names,cfg,rng=Math.random){
   const merged=Object.assign({},DEFAULT_CFG,cfg),basic=COMMON.filter(id=>merged.basic.includes(id));
   const g={cfg:merged,
     players:names.map(p=>({name:p.name,cpu:!!p.cpu,life:0,shield:0,points:0,catches:0,outAt:0,hand:[],out:false})),
-    turn:0,turnCount:0,round:0,rules:basic,pool:shuffle(Object.keys(RULES).filter(id=>!basic.includes(id)),rng),champ:null,
+    turn:0,turnCount:0,round:0,rules:basic,pool:shuffle(Object.keys(RULES).filter(id=>!basic.includes(id)&&!(merged.mode==='auto'&&HARSH.includes(id))),rng),champ:null,
     field:null,rev:false,back:false,lock:null,dir:1,passes:0,order:[],fouls:[],
     pending:null,accusable:null,last:null,waitClose:false,over:null,log:[],seq:0,shieldGiven:false,
     draft:null,fx:null,swap:null,swapInfo:{},added:null,stall:0,amnesty:false,roundTurns:0};
@@ -954,7 +956,7 @@ function lobbyHTML(){
   ${opt('life','ライフ',[[3,'3'],[5,'5'],[7,'7']])}
   ${opt('end','終わるタイミング',[['r3','3戦(短い)'],['r5','5戦(ふつう)'],['r7','7戦(長い)'],['t100','100ターン'],['t200','200ターン']])}
   ${opt('hideRules','掟の一覧',[['false','いつでも見られる'],['true','追加分は発表の時だけ']])}
-  <p class="note">${c.mode==='accuse'?'反則の札もそのまま場に出ます。ほかの人が「ダウト」で見抜けば出した人が−1で札は戻り1回休み。違反がなければ指摘した人が−1。':'反則の札を出すと、その場でライフが−1。札は手札に戻ります。'}</p></div>
+  <p class="note">${c.mode==='accuse'?'反則の札もそのまま場に出ます。ほかの人が「ダウト」で見抜けば出した人が−1で札は戻り1回休み。違反がなければ指摘した人が−1。':'反則の札を出すと、その場でライフが−1。札は手札に戻ります。きつすぎる禁止系の掟は出ません。'}</p></div>
   ${h?'<div class="startbar"><button class="main wide" data-a="start">ゲーム開始</button></div>'+(lobby.code?'<p class="note">遊んでいる間、ホストはこの画面を開いたままにしてください。</p>':''):'<p class="msg">ホストの開始を待っています</p>'}
   <button class="wide" data-a="help">遊び方</button>`;
 }
