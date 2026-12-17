@@ -120,7 +120,7 @@ const RULES={
   face:{n:'親の絵札禁止',d:'場が空のとき、J・Q・Kから始めてはいけない。',bad:1},
   four:{n:'4の単騎禁止',d:'4を1枚だけで出してはいけない(最後の1枚は除く)。',bad:1},
   heart:{n:'♥単騎禁止',d:'♥のカードを1枚だけで出してはいけない(最後の1枚は除く)。',bad:1},
-  finish:{n:'反則上がり禁止',d:'JOKER・2・8を含む出し方で上がってはいけない。',bad:1},
+  finish:{n:'反則上がり禁止',d:'JOKER・2・8を含む出し方で上がってはいけない。違反しても上がりは認められ、ライフが1減る。',bad:1},
   riichi:{n:'リーチ宣言',d:'出して残り1枚になるときは「リーチ」を押してから出す。',bad:1},
   amb:{n:'救急車',d:'9を2枚以上で出すと場が流れ、同じ人がもう一度出す。'},
   triple:{n:'3枚流し',d:'3枚以上を同時に出すと場が流れ、同じ人がもう一度出す。'},
@@ -408,7 +408,7 @@ function play(g,seat,cards,riichi,rng=Math.random){
   const names=cards.map(cardName).join(' ');
   if(g.cfg.mode==='auto'&&bad.length){
     log(g,p.name+'が反則('+bad.join('・')+'):'+names,'bad');
-    if(cards.length===p.hand.length){p.hand=[];g.fouls.push(seat);log(g,p.name+'は反則上がりで最下位','bad');}
+    if(cards.length===p.hand.length){p.hand=[];log(g,p.name+'は反則上がり(−1)。順位は通常どおり','bad');finishIfEmpty(g,seat);}
     penalize(g,seat);
     countTurn(g);
     doPassFlow(g,seat);
@@ -505,7 +505,7 @@ function accuse(g,seat,id,rng=Math.random){
     g.players.forEach((p,i)=>p.hand=p.out?[]:s.hands[i].slice());
     Object.assign(g,{field:s.field,passes:s.passes,last:s.last,stall:s.stall,amnesty:s.amnesty,rev:s.rev,back:s.back,lock:s.lock,dir:s.dir,order:s.order.slice(),fouls:s.fouls.slice(),fallen:s.fallen,pending:null});
     log(g,'指摘成功:'+a.bad.join('・')+'。札を戻して'+who.name+'は1回休み','bad');
-    if(a.finished){who.hand=[];g.fouls.push(a.seat);log(g,who.name+'は反則上がりで最下位','bad');}
+    if(a.finished){who.hand=[];log(g,who.name+'は反則上がり。順位は通常どおり','bad');finishIfEmpty(g,a.seat);}
     penalize(g,a.seat);
     doPassFlow(g,a.seat);   /* 違反者はパスした扱い。次の人の番 */
   }else{
