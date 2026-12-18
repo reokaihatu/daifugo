@@ -623,6 +623,11 @@ const WINDOW_MS=6000,CLOSE_MS=8000;   /* ダウトを言える時間(次の人�
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const store={get(k){try{return localStorage.getItem('dfg_'+k)}catch(e){return null}},set(k,v){try{localStorage.setItem('dfg_'+k,v)}catch(e){}}};
+/* 振動:自分が札を出せるようになった時に震える。ON/OFFは端末に保存(iPhoneのSafariなど、振動に対応しない端末ではボタンを出さない) */
+const canVib=typeof navigator!=='undefined'&&'vibrate' in navigator;
+let vibOn=store.get('vib')!=='0';
+function buzz(p){if(!vibOn||!canVib)return;try{navigator.vibrate(p);}catch(e){}}
+const vibBtn=()=>canVib?`<button class="small" data-a="vib">振動 ${vibOn?'ON':'OFF'}</button>`:'';
 /* 想定外の不具合は画面に出して、内容を知らせてもらえるようにする */
 window.addEventListener('error',e=>toast('不具合が起きました:'+(e.message||'不明')+'(この文を知らせてください)'));
 const token=store.get('token')||Math.random().toString(36).slice(2,12);store.set('token',token);
@@ -974,6 +979,7 @@ function lobbyHTML(){
   ${opt('end','終わるタイミング',[['r3','3戦(短い)'],['r5','5戦(ふつう)'],['r7','7戦(長い)'],['t100','100ターン'],['t200','200ターン']])}
   ${opt('hideRules','掟の一覧',[['false','いつでも見られる'],['true','追加分は発表の時だけ']])}
   <p class="note">${c.mode==='accuse'?'反則の札もそのまま場に出ます。ほかの人が「ダウト」で見抜けば出した人が−1で札は戻り1回休み。違反がなければ指摘した人が−1。':'反則の札を出すと、その場でライフが−1。札は手札に戻ります。きつすぎる禁止系の掟は出ません。'}</p></div>
+  ${canVib?`<p style="text-align:center;margin:10px 0">${vibBtn()}<span class="note"> 自分の番で札が出せるときに震えます</span></p>`:''}
   ${h?'<div class="startbar"><button class="main wide" data-a="start">ゲーム開始</button></div>'+(lobby.code?'<p class="note">遊んでいる間、ホストはこの画面を開いたままにしてください。</p>':''):'<p class="msg">ホストの開始を待っています</p>'}
   <button class="wide" data-a="help">遊び方</button>`;
 }
@@ -1029,7 +1035,7 @@ function gameHTML(){
   else if(!v.over&&!v.swap&&!v.pending&&!v.waitClose)msgCls='msg other';
   const lockBar=myTurn&&locked&&!picking?`<span class="lockbar" style="animation-duration:${WINDOW_MS}ms;animation-delay:-${Math.max(0,WINDOW_MS-(lockedUntilLocal-Date.now()))}ms"></span>`:'';
   const sub=myTurn&&!picking?`<div class="msgsub">${locked?'ダウトの受付が終わるまで、少し待ってください':'札を選んで「出す」か「パス」'}</div>`:'';
-  if(canAct&&!wasCanAct){try{navigator.vibrate&&navigator.vibrate([70,50,70]);}catch(e){}}
+  if(canAct&&!wasCanAct)buzz([70,50,70]);
   wasCanAct=canAct;
   const hand=v.hand.slice().sort((a,b)=>bySuit?a-b:rankOf(a)-rankOf(b)||a-b);
   let shape=null;
@@ -1054,7 +1060,7 @@ function gameHTML(){
     ${v.over.ranking.map((i,k)=>`<div class="rank"><span>${k+1}. ${esc(v.players[i].name)}</span><span>${(v.players[i].out?'脱落':'ライフ'+v.players[i].life+' / 免罪符'+v.players[i].shield)+' / '+v.players[i].points+'点'+(v.cfg.mode==='accuse'?' / 指摘'+v.players[i].catches:'')}</span></div>`).join('')}
     ${role==='host'?'<button class="main wide" data-a="start">もう一度</button><button class="wide" data-a="lobby">ロビーに戻る</button>':'<p class="msg">ホストの操作を待っています</p>'}</div></div>`;
   }
-  return `<div class="top"><span>${progress}</span><span class="topbtns">${v.over?'':'<button class="small" data-a="quit">終了</button>'}<button class="small" data-a="help">掟 ${v.ruleCount}</button></span></div>
+  return `<div class="top"><span>${progress}</span><span class="topbtns">${vibBtn()}${v.over?'':'<button class="small" data-a="quit">終了</button>'}<button class="small" data-a="help">掟 ${v.ruleCount}</button></span></div>
   <div class="players">${players}</div>
   <div class="rules">${v.rules.map(i=>`<button class="fuda" data-a="help">${RULES[i].n}</button>`).join('')}</div>
   <div class="table"><div class="state">${state}</div>${table}</div>
@@ -1081,6 +1087,7 @@ document.addEventListener('click',e=>{
     a==='solo'?startSolo():a==='create'?createRoom():joinRoom($('code').value.trim());
   }else if(a==='help'){modal={type:'help'};render();if(solo())schedule();}
   else if(a==='basichelp'){modal={type:'basic'};render();}
+  else if(a==='vib'){vibOn=!vibOn;store.set('vib',vibOn?'1':'0');buzz(60);render();}
   else if(a==='quit'){modal={type:'quit'};render();}
   else if(a==='quitresult'){modal=null;if(G&&!G.over){finishGame(G);lockUntil=0;publish();}else render();}
   else if(a==='quitlobby'){modal=null;backToLobby();}
